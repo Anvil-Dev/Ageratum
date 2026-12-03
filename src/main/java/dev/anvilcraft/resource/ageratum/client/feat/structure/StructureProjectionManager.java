@@ -1,6 +1,8 @@
 package dev.anvilcraft.resource.ageratum.client.feat.structure;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.anvilcraft.lib.v2.rendering.integration.IrisSupport;
 import dev.anvilcraft.lib.v2.rendering.projection.ProjectionScene;
 import dev.anvilcraft.lib.v2.rendering.projection.ProjectionRenderer;
 import dev.anvilcraft.resource.ageratum.Ageratum;
@@ -186,6 +188,26 @@ public final class StructureProjectionManager {
 
     @SubscribeEvent
     public static void onRenderLevelStage(RenderLevelStageEvent.AfterTranslucentBlocks event) {
+        if (!IrisSupport.isShaderEnabled()) {
+            renderProjection(event);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onRenderAfterLevel(RenderLevelStageEvent.AfterLevel event) {
+        if (!IrisSupport.isShaderEnabled()) {
+            return;
+        }
+        var matrices = RenderSystem.getModelViewStack();
+        matrices.pushMatrix().set(event.getModelViewMatrix());
+        try {
+            renderProjection(event);
+        } finally {
+            matrices.popMatrix();
+        }
+    }
+
+    private static void renderProjection(RenderLevelStageEvent event) {
         ActiveProjection projection = activeProjection;
         Minecraft minecraft = Minecraft.getInstance();
         if (projection == null || minecraft.level == null || projection.isNotInLevel(minecraft.level)) {
