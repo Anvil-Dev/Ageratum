@@ -17,6 +17,7 @@ BRANCHES = {
     "26.1.2": "releases/26.1.2",
     "26.2": "releases/26.2",
     "26.3": "releases/26.3",
+    "26.4": "releases/26.4",
 }
 LINES = tuple(BRANCHES)
 VERSION_CORE = r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"

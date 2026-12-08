@@ -11,7 +11,7 @@ on:
         type: boolean
         default: false
       dry_run:
-        description: Build and verify all four releases without publishing
+        description: Build and verify all five releases without publishing
         type: boolean
         default: true
       bump_patch:
