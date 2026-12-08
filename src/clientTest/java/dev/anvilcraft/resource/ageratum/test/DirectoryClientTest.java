@@ -33,7 +33,7 @@ final class DirectoryClientTest extends GuideScreen {
         for (String marker : List.of("<directory />", "<ageratum:directory/>", "<directory>")) {
             var document = parser.parseDocument(id, marker + "\n\n" + body);
             if (!(document.components().get(1) instanceof MDListComponent list)
-                || !list.getText().getString().equals("First\n章节 42%")) {
+                || !list.getText().getString(net.minecraft.network.chat.Component.STRING_SIZE_LIMIT).equals("First\n章节 42%")) {
                 throw new AssertionError("Wrong directory for " + marker);
             }
         }
@@ -70,7 +70,7 @@ final class DirectoryClientTest extends GuideScreen {
         for (int i = 0; i < this.parsedComponents.size(); i++) {
             var component = this.parsedComponents.get(i);
             if (component instanceof MDHeaderComponent header) {
-                if (header.isSourceHeading() && !header.getText().getString().trim().isEmpty()) headingOffsets.add(top);
+                if (header.isSourceHeading() && !header.getText().getString(net.minecraft.network.chat.Component.STRING_SIZE_LIMIT).trim().isEmpty()) headingOffsets.add(top);
                 if (!header.isSourceHeading() && links == null && i + 1 < this.parsedComponents.size()
                     && this.parsedComponents.get(i + 1) instanceof MDListComponent directory) {
                     links = directory;
@@ -86,7 +86,7 @@ final class DirectoryClientTest extends GuideScreen {
         for (int i = 0; i < targets.size(); i++) {
             String target = targets.get(i);
             if (!this.clickLink(links, linksHeight, directoryTop, target)) {
-                throw new AssertionError("No rendered glyph for directory link " + target + " in " + links.getText().getString());
+                throw new AssertionError("No rendered glyph for directory link " + target + " in " + links.getText().getString(net.minecraft.network.chat.Component.STRING_SIZE_LIMIT));
             }
             float expected = Math.min(headingOffsets.get(i), this.maxContentScroll);
             if (this.contentScroll != expected) {
@@ -98,7 +98,7 @@ final class DirectoryClientTest extends GuideScreen {
 
     private static List<String> linkTargets(MDListComponent links) {
         List<String> targets = new ArrayList<>();
-        links.getText().visit((style, text) -> {
+        links.getText().visitUnbounded((style, text) -> {
             if (style.getClickEvent() instanceof ClickEvent.OpenUrl link) targets.add(link.uri().toString());
             return Optional.empty();
         }, Style.EMPTY);

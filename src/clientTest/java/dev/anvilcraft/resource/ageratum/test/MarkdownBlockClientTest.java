@@ -47,10 +47,10 @@ final class MarkdownBlockClientTest {
             + "<unknown>\n# Kept\n</unknown>\n<unclosed>\n# Recovered";
         List<MDComponent> recovered = parser.parse(location, markdown);
         if (recovered.size() != 4 || !(recovered.getFirst() instanceof MDNoticeBoxComponent)
-            || !recovered.getFirst().getText().getString().contains("inside")
+            || !recovered.getFirst().getText().getString(net.minecraft.network.chat.Component.STRING_SIZE_LIMIT).contains("inside")
             || !(recovered.get(1) instanceof MDHeaderComponent)
-            || !recovered.get(2).getText().getString().contains("<unclosed>")
-            || !recovered.get(3).getText().getString().equals("Recovered")) {
+            || !recovered.get(2).getText().getString(net.minecraft.network.chat.Component.STRING_SIZE_LIMIT).contains("<unclosed>")
+            || !recovered.get(3).getText().getString(net.minecraft.network.chat.Component.STRING_SIZE_LIMIT).equals("Recovered")) {
             throw new AssertionError("Nested or incomplete extension changed the document: " + recovered);
         }
 
@@ -61,13 +61,13 @@ final class MarkdownBlockClientTest {
             || !captured.id().toString().equals("ageratum_structure_test:capture")
             || !captured.rawParams().equals("key='[doc]'") || !captured.params().equals(Map.of("key", "[doc]"))
             || !captured.rawContent().equals(rawBody) || captured.renderedContent().size() != 3
-            || !captured.renderedContent().get(1).getText().getString().equals("[doc]")
-            || !captured.renderedContent().get(2).getText().getString().trim().equals("doc")) {
+            || !captured.renderedContent().get(1).getText().getString(net.minecraft.network.chat.Component.STRING_SIZE_LIMIT).equals("[doc]")
+            || !captured.renderedContent().get(2).getText().getString(net.minecraft.network.chat.Component.STRING_SIZE_LIMIT).trim().equals("doc")) {
             throw new AssertionError("Extension factory received incorrect source or child components: " + captured);
         }
 
         List<MDComponent> inlineCode = parser.parse(location, "before `code\n[hidden]: path\nend` [hidden]");
-        if (inlineCode.size() != 1 || !inlineCode.getFirst().getText().getString().contains("[hidden]: path")) {
+        if (inlineCode.size() != 1 || !inlineCode.getFirst().getText().getString(net.minecraft.network.chat.Component.STRING_SIZE_LIMIT).contains("[hidden]: path")) {
             throw new AssertionError("Reference definition removed from an inline code span");
         }
     }

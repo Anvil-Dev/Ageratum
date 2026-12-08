@@ -208,7 +208,7 @@ public record MDDocument(@Nullable Identifier sourceLocation, Map<String, Object
     private Optional<String> resolveTopHeadingTitle() {
         for (MDComponent component : this.components) {
             if (component instanceof MDHeaderComponent header && header.getLevel() == 1) {
-                String heading = component.getText().getString().trim();
+                String heading = component.getText().getString(net.minecraft.network.chat.Component.STRING_SIZE_LIMIT).trim();
                 if (!heading.isEmpty()) {
                     return Optional.of(heading);
                 }

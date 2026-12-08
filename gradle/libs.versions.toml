@@ -1,17 +1,17 @@
 [versions]
-minecraft = "26.3"
-neoForge = "26.3.0.100"
-modDevGradle = "2.0.147"
+minecraft = "26.4"
+neoForge = "26.4.0.0-beta"
+modDevGradle = "2.0.150"
 lombok = "9.2.0"
-anvillib = "2.0.0"
+anvillib = "2.0.1+snapshot.718"
 jhighlight = "1.1.1"
 jsoup = "1.18.3"
 
 [libraries]
-anvillib-rendering = { group = "dev.anvilcraft.lib", name = "anvillib-rendering-neoforge-26.3", version.ref = "anvillib" }
-anvillib-config = { group = "dev.anvilcraft.lib", name = "anvillib-config-neoforge-26.3", version.ref = "anvillib" }
-anvillib-registrum = { group = "dev.anvilcraft.lib", name = "anvillib-registrum-neoforge-26.3", version.ref = "anvillib" }
-anvillib-font = { group = "dev.anvilcraft.lib", name = "anvillib-font-neoforge-26.3", version.ref = "anvillib" }
+anvillib-rendering = { group = "dev.anvilcraft.lib", name = "anvillib-rendering-neoforge-26.4", version.ref = "anvillib" }
+anvillib-config = { group = "dev.anvilcraft.lib", name = "anvillib-config-neoforge-26.4", version.ref = "anvillib" }
+anvillib-registrum = { group = "dev.anvilcraft.lib", name = "anvillib-registrum-neoforge-26.4", version.ref = "anvillib" }
+anvillib-font = { group = "dev.anvilcraft.lib", name = "anvillib-font-neoforge-26.4", version.ref = "anvillib" }
 jhighlight = { group = "org.codelibs", name = "jhighlight", version.ref = "jhighlight" }
 jsoup = { group = "org.jsoup", name = "jsoup", version.ref = "jsoup" }
 

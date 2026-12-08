@@ -117,7 +117,7 @@ public record MDRenderContext(
                     Math.round(this.mouseY()) + this.topPos(),
                     DefaultTooltipPositioner.INSTANCE,
                     null,
-                    true
+                    1
                 );
             }
         } finally {

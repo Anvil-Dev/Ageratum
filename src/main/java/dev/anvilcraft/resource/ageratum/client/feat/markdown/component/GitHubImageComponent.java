@@ -7,7 +7,7 @@ import dev.anvilcraft.resource.ageratum.client.feat.github.GitHubRepoCache;
 import dev.anvilcraft.resource.ageratum.client.feat.markdown.MDRenderContext;
 import lombok.extern.slf4j.Slf4j;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import java.io.InputStream;
 import net.minecraft.resources.Identifier;
 
 import javax.annotation.Nullable;
@@ -96,10 +96,10 @@ public class GitHubImageComponent extends MDImageComponent {
         if (cached != null) {
             return cached;
         }
-        try (NativeImage image = NativeImage.read(Files.newInputStream(file))) {
+        try (InputStream inputStream = Files.newInputStream(file); NativeImage image = NativeImage.read(inputStream)) {
             Size size = new Size(Math.max(1, image.getWidth()), Math.max(1, image.getHeight()), 1.0f);
             SIZE_CACHE.put(textureLocation, size);
-            minecraft.getTextureManager().register(textureLocation, new DynamicTexture(() -> "Image", image));
+            registerDynamicTexture(minecraft, textureLocation, "ageratum_github_image", image);
             return size;
         } catch (IOException exception) {
             log.debug("Failed to load GitHub image: {}", file, exception);

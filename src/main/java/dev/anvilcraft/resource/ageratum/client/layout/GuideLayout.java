@@ -141,7 +141,7 @@ public final class GuideLayout {
     public FormattedText text(FormattedText text) {
         return this.themedText.computeIfAbsent(text, source -> {
             var result = Component.empty();
-            source.visit((style, value) -> {
+            source.visitUnbounded((style, value) -> {
                 result.append(Component.literal(value).setStyle(this.style(style)));
                 return java.util.Optional.empty();
             }, Style.EMPTY);

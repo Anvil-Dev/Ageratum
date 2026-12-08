@@ -109,9 +109,7 @@ public final class AgeratumStructureTemplateManager {
             root = DataFixTypes.STRUCTURE.updateToCurrentVersion(DataFixers.getDataFixer(), root, version);
         }
         upgradePaletteKeys(root);
-        StructureTemplate template = new StructureTemplate();
-        template.load(blocks, root);
-        return template;
+        return StructureTemplate.load(blocks, root);
     }
 
     /** Upgrade 26.1/26.2 block states in freshly read handbook assets before 26.3 decodes them. */

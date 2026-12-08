@@ -9,6 +9,8 @@ import net.minecraft.core.Registry;
 import net.minecraft.resources.ResourceKey;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.registries.NewRegistryEvent;
+import net.neoforged.neoforge.registries.RegistryBuilder;
 
 /**
  * Ageratum 自定义注册表定义。
@@ -33,9 +35,8 @@ public final class AgeratumRegistries {
     /**
      * 扩展组件工厂注册表实例提供器。
      */
-    public static final Registry<MDExtensionComponentFactory> EXTENSION_COMPONENT_FACTORY_REGISTRY = EXTENSION_COMPONENT_FACTORIES
-        .makeRegistry(builder -> {
-        });
+    public static final Registry<MDExtensionComponentFactory> EXTENSION_COMPONENT_FACTORY_REGISTRY =
+        new RegistryBuilder<>(EXTENSION_COMPONENT_FACTORY_REGISTRY_KEY).create();
 
     /**
      * 行内组件工厂注册表键。
@@ -54,10 +55,8 @@ public final class AgeratumRegistries {
     /**
      * 行内组件工厂注册表实例提供器。
      */
-    public static final Registry<MDInlineComponentFactory> INLINE_COMPONENT_FACTORY_REGISTRY = INLINE_COMPONENT_FACTORIES.makeRegistry(
-        builder -> {
-        }
-    );
+    public static final Registry<MDInlineComponentFactory> INLINE_COMPONENT_FACTORY_REGISTRY =
+        new RegistryBuilder<>(INLINE_COMPONENT_FACTORY_REGISTRY_KEY).create();
 
     /**
      * 行内样式解析器注册表键。
@@ -76,8 +75,8 @@ public final class AgeratumRegistries {
     /**
      * 行内样式解析器注册表实例提供器。
      */
-    public static final Registry<MDInlineStyleParser> INLINE_STYLE_PARSER_REGISTRY = INLINE_STYLE_PARSERS.makeRegistry(builder -> {
-    });
+    public static final Registry<MDInlineStyleParser> INLINE_STYLE_PARSER_REGISTRY =
+        new RegistryBuilder<>(INLINE_STYLE_PARSER_REGISTRY_KEY).create();
 
     /**
      * 配方组件工厂注册表键。
@@ -96,10 +95,8 @@ public final class AgeratumRegistries {
     /**
      * 配方组件工厂注册表实例提供器。
      */
-    public static final Registry<MDRecipeComponent.RecipeComponentFactory<?>> RECIPE_COMPONENT_FACTORY_REGISTRY = RECIPE_COMPONENT_FACTORIES.makeRegistry(
-        builder -> {
-        }
-    );
+    public static final Registry<MDRecipeComponent.RecipeComponentFactory<?>> RECIPE_COMPONENT_FACTORY_REGISTRY =
+        new RegistryBuilder<>(RECIPE_COMPONENT_FACTORY_REGISTRY_KEY).create();
 
     private AgeratumRegistries() {
     }
@@ -108,6 +105,12 @@ public final class AgeratumRegistries {
      * 将所有自定义注册表绑定到模组事件总线。
      */
     public static void register(IEventBus modEventBus) {
+        modEventBus.addListener((NewRegistryEvent event) -> {
+            event.register(EXTENSION_COMPONENT_FACTORY_REGISTRY);
+            event.register(INLINE_COMPONENT_FACTORY_REGISTRY);
+            event.register(INLINE_STYLE_PARSER_REGISTRY);
+            event.register(RECIPE_COMPONENT_FACTORY_REGISTRY);
+        });
         EXTENSION_COMPONENT_FACTORIES.register(modEventBus);
         INLINE_COMPONENT_FACTORIES.register(modEventBus);
         INLINE_STYLE_PARSERS.register(modEventBus);

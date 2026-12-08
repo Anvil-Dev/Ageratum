@@ -49,7 +49,7 @@ public class MDListComponent extends MDBlockComponent<MDListComponent.ListItem> 
      * Creates an unordered item with preformatted text.
      */
     public static ListItem unordered(int level, FormattedText text) {
-        return new ListItem(ListKind.UNORDERED, Math.max(0, level), 0, false, text.getString(), text);
+        return new ListItem(ListKind.UNORDERED, Math.max(0, level), 0, false, text.getString(net.minecraft.network.chat.Component.STRING_SIZE_LIMIT), text);
     }
 
     /**

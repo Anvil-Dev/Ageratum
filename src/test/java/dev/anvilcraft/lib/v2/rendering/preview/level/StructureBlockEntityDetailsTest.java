@@ -48,7 +48,7 @@ class StructureBlockEntityDetailsTest {
             @Override public boolean has(String key) { return values.containsKey(key); }
             @Override public boolean isDefaultRightToLeft() { return false; }
             @Override public FormattedCharSequence getVisualOrder(FormattedText text) {
-                return FormattedCharSequence.forward(text.getString(), Style.EMPTY);
+                return FormattedCharSequence.forward(text.getString(net.minecraft.network.chat.Component.STRING_SIZE_LIMIT), Style.EMPTY);
             }
         });
     }

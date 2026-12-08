@@ -10,7 +10,7 @@ import static dev.anvilcraft.resource.ageratum.Ageratum.REGISTRUM;
 
 public class AgeratumItems {
     static {
-        REGISTRUM.defaultCreativeTab(AgeratumItemGroups.DEFAULT_TAB.getKey());
+        REGISTRUM.defaultCreativeTab(AgeratumItemGroups.DEFAULT_TAB.key());
     }
 
     public static final ItemEntry<GuideBookItem> DEFAULT_GUIDE_ITEM = REGISTRUM

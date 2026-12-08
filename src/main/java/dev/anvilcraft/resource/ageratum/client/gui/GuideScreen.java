@@ -33,7 +33,6 @@ import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent
 import net.minecraft.client.gui.screens.inventory.tooltip.DefaultTooltipPositioner;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
@@ -42,7 +41,6 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
-import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import org.joml.Matrix3x2fStack;
@@ -404,7 +402,7 @@ public class GuideScreen extends Screen {
         this.parsedComponents.addAll(this.document.components());
         this.init();
         this.recordPreviewDocumentFingerprint();
-        this.contentScroll = Mth.clamp(previousScroll, 0.0f, this.maxContentScroll);
+        this.contentScroll = Math.clamp(previousScroll, 0.0f, this.maxContentScroll);
     }
 
     private void recordPreviewDocumentFingerprint() {
@@ -477,20 +475,20 @@ public class GuideScreen extends Screen {
             this.imageWidth = maxBgWidth;
             this.imageHeight = Math.round(this.imageWidth / imageRatio);
         }
-        this.imageWidth = Mth.clamp(this.imageWidth, 1, maxBgWidth);
-        this.imageHeight = Mth.clamp(this.imageHeight, 1, maxBgHeight);
+        this.imageWidth = Math.clamp(this.imageWidth, 1, maxBgWidth);
+        this.imageHeight = Math.clamp(this.imageHeight, 1, maxBgHeight);
 
         int centeredLeftPos = (this.pageWidth() - this.imageWidth) / 2;
         int minLeftPos = this.getLabelLeftBound();
         int maxLeftPos = this.getRightButtonBound();
         int clampMin = Math.min(minLeftPos, maxLeftPos);
         int clampMax = Math.max(minLeftPos, maxLeftPos);
-        this.leftPos = Mth.clamp(centeredLeftPos, clampMin, clampMax);
+        this.leftPos = Math.clamp(centeredLeftPos, clampMin, clampMax);
 
         int minTopPos = this.layout.integer("screen.min_margin.vertical", MIN_VERTICAL_MARGIN);
         int maxTopPos = this.height - minTopPos - this.imageHeight;
         int centeredTopPos = (this.height - this.imageHeight) / 2;
-        this.topPos = Mth.clamp(centeredTopPos, Math.min(minTopPos, maxTopPos), Math.max(minTopPos, maxTopPos));
+        this.topPos = Math.clamp(centeredTopPos, Math.min(minTopPos, maxTopPos), Math.max(minTopPos, maxTopPos));
         if (this.layout.string("screen.mode", "centered").equals("fullscreen")) {
             this.leftPos = Math.min(this.pageWidth() - 1, this.layout.integer("screen.padding.left", 0));
             this.topPos = Math.min(this.height - 1, this.layout.integer("screen.padding.top", 0));
@@ -508,8 +506,8 @@ public class GuideScreen extends Screen {
         this.tryScrollToPendingAnchor();
         this.ensureBookmarksLoaded();
         // 防止窗口缩小后滚动量超出边界
-        this.contentScroll = Mth.clamp(this.contentScroll, 0.0f, this.maxContentScroll);
-        this.labelScrollRows = Mth.clamp(this.labelScrollRows, 0, this.maxLabelScrollRows);
+        this.contentScroll = Math.clamp(this.contentScroll, 0.0f, this.maxContentScroll);
+        this.labelScrollRows = Math.clamp(this.labelScrollRows, 0, this.maxLabelScrollRows);
         this.refreshBookmarkScrollState();
     }
 
@@ -584,14 +582,34 @@ public class GuideScreen extends Screen {
      * @param partialTick 当前帧的插值因子（0-1）
      */
     @Override
+    public void extractRenderState(GuiGraphicsExtractor guiGraphics) {
+        this.extractRenderState(guiGraphics, guiGraphics.mouseX(), guiGraphics.mouseY(), guiGraphics.partialTicks());
+    }
+
     public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
         this.structureGuiPreview.beginFrame();
-        if (this.structureGuiPreview.contains(mouseX, mouseY)) { mouseX = -100000; mouseY = -100000; }
+        boolean previewHovered = this.structureGuiPreview.contains(mouseX, mouseY);
+        if (previewHovered) { mouseX = -100000; mouseY = -100000; }
         int zoomMouseX = mouseX, zoomMouseY = mouseY;
-        if (this.zoomSlider.contains(mouseX, mouseY) || this.zoomSlider.dragging()) {
+        boolean sliderCapturesMouse = this.zoomSlider.contains(mouseX, mouseY) || this.zoomSlider.dragging();
+        if (sliderCapturesMouse) {
             mouseX = -100000;
             mouseY = -100000;
         }
+        final int effectiveMouseX = mouseX;
+        final int effectiveMouseY = mouseY;
+        Runnable drawBook = () -> this.extractBookRenderState(guiGraphics, effectiveMouseX, effectiveMouseY, partialTick);
+        if (previewHovered || sliderCapturesMouse) {
+            guiGraphics.extractWithoutMouse(drawBook);
+        } else {
+            drawBook.run();
+        }
+        guiGraphics.nextStratum();
+        this.zoomSlider.render(guiGraphics, this.layout, zoomMouseX, zoomMouseY);
+        this.structureGuiPreview.render(guiGraphics);
+    }
+
+    private void extractBookRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
         Matrix3x2fStack pose = guiGraphics.pose();
         pose.pushMatrix();
         pose.scale((float) this.scaleCountDown, (float) this.scaleCountDown);
@@ -624,9 +642,6 @@ public class GuideScreen extends Screen {
         // 渲染侧边标签 tooltip
         if (this.panelView == null) this.extractLabelTooltipRenderState(guiGraphics, mouseX - i, mouseY - j);
         pose.popMatrix();
-        guiGraphics.nextStratum();
-        this.zoomSlider.render(guiGraphics, this.layout, zoomMouseX, zoomMouseY);
-        this.structureGuiPreview.render(guiGraphics);
     }
 
     @Override
@@ -700,7 +715,7 @@ public class GuideScreen extends Screen {
                 int rows = (int) Math.copySign(Math.floor(Math.abs(this.bookmarkScrollRemainder) + 0.5d), this.bookmarkScrollRemainder);
                 if (rows != 0) {
                     this.bookmarkScrollRemainder -= rows;
-                    this.bookmarkScrollRows = Mth.clamp(this.bookmarkScrollRows + rows, 0, this.maxBookmarkScrollRows);
+                    this.bookmarkScrollRows = Math.clamp(this.bookmarkScrollRows + rows, 0, this.maxBookmarkScrollRows);
                 }
                 return true;
             });
@@ -720,9 +735,9 @@ public class GuideScreen extends Screen {
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (this.structureGuiPreview.mouseClicked(event.x(), event.y(), previewButton(event))) return true;
         if (this.zoomSlider.contains(event.x(), event.y())) {
-            if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && this.zoomSlider.resetContains(event.x(), event.y())) {
+            if (event.isLeftMouse() && this.zoomSlider.resetContains(event.x(), event.y())) {
                 this.resetZoom();
-            } else if (event.button() == InputConstants.MOUSE_BUTTON_LEFT && this.zoomSlider.press(event.x(), event.y())) {
+            } else if (event.isLeftMouse() && this.zoomSlider.press(event.x(), event.y())) {
                 this.activeMouseComponent = null;
                 this.activeMouseButton = -1;
                 this.contentScrollbar.cancel();
@@ -791,7 +806,7 @@ public class GuideScreen extends Screen {
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
         if (this.structureGuiPreview.mouseDragged(event.x(), event.y(), previewButton(event))) return true;
         if (this.zoomSlider.dragging()) {
-            if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) this.applyZoom(this.zoomSlider.drag(event.x()));
+            if (event.isLeftMouse()) this.applyZoom(this.zoomSlider.drag(event.x()));
             return true;
         }
         double mouseX = event.x() * this.scale;
@@ -826,7 +841,7 @@ public class GuideScreen extends Screen {
     public boolean mouseReleased(MouseButtonEvent event) {
         if (this.structureGuiPreview.mouseReleased(previewButton(event))) return true;
         if (this.zoomSlider.dragging()) {
-            if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
+            if (event.isLeftMouse()) {
                 this.applyZoom(this.zoomSlider.drag(event.x()));
                 this.zoomSlider.cancel();
                 GuideZoomStore.instance().flush();
@@ -912,7 +927,7 @@ public class GuideScreen extends Screen {
                 mouseY,
                 DefaultTooltipPositioner.INSTANCE,
                 null,
-                true
+                1
             );
         }
     }
@@ -1309,7 +1324,7 @@ public class GuideScreen extends Screen {
     }
 
     private float computeArrowAlpha(int remainingRows) {
-        return Mth.clamp(0.35f + Math.min(remainingRows, 3) * 0.2f, 0.35f, 0.95f);
+        return Math.clamp(0.35f + Math.min(remainingRows, 3) * 0.2f, 0.35f, 0.95f);
     }
 
     private int getArrowUpY() {
@@ -1400,7 +1415,7 @@ public class GuideScreen extends Screen {
     void refreshBookmarkScrollState() {
         this.calculateLayoutGeometry();
         this.updateBookmarkScrollBounds();
-        this.bookmarkScrollRows = Mth.clamp(this.bookmarkScrollRows, 0, this.maxBookmarkScrollRows);
+        this.bookmarkScrollRows = Math.clamp(this.bookmarkScrollRows, 0, this.maxBookmarkScrollRows);
         if (!this.isBookmarkEnabled() || this.maxBookmarkScrollRows == 0) {
             this.bookmarkScrollRemainder = 0.0d;
         }
@@ -1557,7 +1572,7 @@ public class GuideScreen extends Screen {
             this.topPos + mouseY,
             DefaultTooltipPositioner.INSTANCE,
             null,
-            true
+            1
         );
     }
 
@@ -1596,7 +1611,7 @@ public class GuideScreen extends Screen {
                     this.topPos + mouseY,
                     DefaultTooltipPositioner.INSTANCE,
                     null,
-                    true
+                    1
                 );
                 return;
             }
@@ -1708,7 +1723,7 @@ public class GuideScreen extends Screen {
     }
 
     void scrollLabelsBy(int deltaRows) {
-        this.labelScrollRows = Mth.clamp(this.labelScrollRows + deltaRows, 0, this.maxLabelScrollRows);
+        this.labelScrollRows = Math.clamp(this.labelScrollRows + deltaRows, 0, this.maxLabelScrollRows);
     }
 
     private void rebuildLabelEntries(ResourceManager resourceManager) {
@@ -1761,7 +1776,7 @@ public class GuideScreen extends Screen {
         // 默认折叠所有父标签组
         this.collapseAllLabelGroups();
         this.maxLabelScrollRows = Math.max(0, this.getVisibleLabelCount() - this.getLabelVisibleRows());
-        this.labelScrollRows = Mth.clamp(this.labelScrollRows, 0, this.maxLabelScrollRows);
+        this.labelScrollRows = Math.clamp(this.labelScrollRows, 0, this.maxLabelScrollRows);
         this.scrollLabelToCurrentDocument();
     }
 
@@ -1833,7 +1848,7 @@ public class GuideScreen extends Screen {
         this.labelEntries = List.copyOf(finalEntries);
         this.collapseAllLabelGroups();
         this.maxLabelScrollRows = Math.max(0, this.getVisibleLabelCount() - this.getLabelVisibleRows());
-        this.labelScrollRows = Mth.clamp(this.labelScrollRows, 0, this.maxLabelScrollRows);
+        this.labelScrollRows = Math.clamp(this.labelScrollRows, 0, this.maxLabelScrollRows);
         this.scrollLabelToCurrentDocument();
     }
 
@@ -1950,7 +1965,7 @@ public class GuideScreen extends Screen {
         // 默认折叠所有父标签组
         this.collapseAllLabelGroups();
         this.maxLabelScrollRows = Math.max(0, this.getVisibleLabelCount() - this.getLabelVisibleRows());
-        this.labelScrollRows = Mth.clamp(this.labelScrollRows, 0, this.maxLabelScrollRows);
+        this.labelScrollRows = Math.clamp(this.labelScrollRows, 0, this.maxLabelScrollRows);
         this.scrollLabelToCurrentDocument();
     }
 
@@ -2198,7 +2213,7 @@ public class GuideScreen extends Screen {
         // 滚动使当前标签可见（尽量放在可视区域中间偏上位置）
         int visibleRows = this.getLabelVisibleRows();
         int targetScroll = Math.max(0, visibleIndex - visibleRows / 3);
-        this.labelScrollRows = Mth.clamp(targetScroll, 0, this.maxLabelScrollRows);
+        this.labelScrollRows = Math.clamp(targetScroll, 0, this.maxLabelScrollRows);
     }
 
     /**
@@ -2539,14 +2554,14 @@ public class GuideScreen extends Screen {
         float offsetY = 0.0f;
         for (MDComponent component : this.parsedComponents) {
             if (component instanceof MDHeaderComponent header) {
-                String headingText = header.getText().getString();
+                String headingText = header.getText().getString(Component.STRING_SIZE_LIMIT);
                 boolean sourceHeading = header.isSourceHeading() && !headingText.trim().isEmpty();
                 if (sourceHeading) ordinal++;
                 boolean matches = targetOrdinal == 0
                     ? this.matchesAnchor(normalizedAnchor, headingText) : sourceHeading && ordinal == targetOrdinal;
                 if (matches) {
                     this.updateScrollBounds();
-                    this.contentScroll = Mth.clamp(offsetY, 0.0f, this.maxContentScroll);
+                    this.contentScroll = Math.clamp(offsetY, 0.0f, this.maxContentScroll);
                     return true;
                 }
             }
@@ -2736,7 +2751,7 @@ public class GuideScreen extends Screen {
             if (component instanceof MDHeaderComponent headerComponent && absOffsetY < nearestAnchorOffsetY) {
                 FormattedText text = headerComponent.getText();
                 nearestAnchorOffsetY = absOffsetY;
-                nearestAnchor = text.getString();
+                nearestAnchor = text.getString(Component.STRING_SIZE_LIMIT);
             }
             pose.pushMatrix();
             component.extractRenderState(rootContext.child(
@@ -2842,7 +2857,7 @@ public class GuideScreen extends Screen {
         }
         // 超出可见高度的部分即为最大滚动量
         this.maxContentScroll = Math.max(0, totalHeight - this.getContentHeight());
-        this.contentScroll = Mth.clamp(this.contentScroll, 0.0f, this.maxContentScroll);
+        this.contentScroll = Math.clamp(this.contentScroll, 0.0f, this.maxContentScroll);
         this.contentScrollbar.update(new LayoutGeometry.Rect(this.getContentStartX(), this.getContentStartY(),
                 this.getContentViewportWidth(), this.getContentHeight()),
             this.layout.integer("content.scrollbar.width", 6), this.layout.integer("content.scrollbar.hit_width", 12),
@@ -2881,7 +2896,7 @@ public class GuideScreen extends Screen {
      * @param delta 正值向下滚动，负值向上滚动
      */
     private void scrollBy(float delta) {
-        this.contentScroll = Mth.clamp(this.contentScroll + delta, 0.0f, this.maxContentScroll);
+        this.contentScroll = Math.clamp(this.contentScroll + delta, 0.0f, this.maxContentScroll);
     }
 
     /**
@@ -3046,7 +3061,7 @@ public class GuideScreen extends Screen {
         // 折叠/展开后重新约束滚动范围
         int visibleRows = this.getLabelVisibleRows();
         this.maxLabelScrollRows = Math.max(0, this.visibleLabelIndices.size() - visibleRows);
-        this.labelScrollRows = Mth.clamp(this.labelScrollRows, 0, this.maxLabelScrollRows);
+        this.labelScrollRows = Math.clamp(this.labelScrollRows, 0, this.maxLabelScrollRows);
     }
 
     /**

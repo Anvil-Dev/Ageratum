@@ -9,10 +9,11 @@ import lombok.extern.slf4j.Slf4j;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.render.TextureSetup;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.renderer.state.gui.BlitRenderState;
-import net.minecraft.client.renderer.texture.AbstractTexture;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+import net.minecraft.client.renderer.texture.TextureHandle;
+import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
@@ -179,6 +180,17 @@ public class MDImageComponent extends MDComponent {
         this.innerBlit(guiGraphics, this.getImageLocation(), size.width(), size.height(), size.width(), size.height());
     }
 
+    private static final java.util.Map<Identifier, TextureResources> DYNAMIC_TEXTURES = new java.util.concurrent.ConcurrentHashMap<>();
+
+    public static void registerDynamicTexture(Minecraft minecraft, Identifier location, String label, NativeImage image) {
+        TextureResources resources = TextureResources.from2dImage(() -> label, image);
+        minecraft.getTextureManager().registerProvider(location, new ExternalTextureProvider(resources));
+        TextureResources previous = DYNAMIC_TEXTURES.put(location, resources);
+        if (previous != null) {
+            previous.close();
+        }
+    }
+
     protected void innerBlit(
         GuiGraphicsExtractor guiGraphics,
         Identifier atlasLocation,
@@ -187,14 +199,14 @@ public class MDImageComponent extends MDComponent {
         int textureWidth,
         int textureHeight
     ) {
-        AbstractTexture texture = Minecraft.getInstance().getTextureManager().getTexture(atlasLocation);
+        TextureHandle texture = Minecraft.getInstance().getTextureManager().getTexture(atlasLocation);
         float minU = ((float) 0.0 + 0.0F) / (float) textureWidth;
         float maxU = ((float) 0.0 + (float) width) / (float) textureWidth;
         float minV = (0.0F + 0.0F) / (float) textureHeight;
         float maxV = (0.0F + (float) height) / (float) textureHeight;
         guiGraphics.submitGuiElementRenderState(new BlitRenderState(
-            RenderPipelines.GUI_TEXTURED,
-            TextureSetup.singleTexture(texture.getTextureView(), texture.getSampler()),
+            GuiPipeline.TEXTURED,
+            TextureSetup.singleTexture(texture.textureView(), texture.sampler()),
             new Matrix3x2f(guiGraphics.pose()),
             0,
             0,
@@ -310,10 +322,9 @@ public class MDImageComponent extends MDComponent {
             return cached.size();
         }
 
-        try {
-            NativeImage image = NativeImage.read(Files.newInputStream(imagePath));
+        try (var inputStream = Files.newInputStream(imagePath); NativeImage image = NativeImage.read(inputStream)) {
             Size size = new Size(Math.max(1, image.getWidth()), Math.max(1, image.getHeight()), 1.0f);
-            minecraft.getTextureManager().register(this.getImageLocation(), new DynamicTexture(() -> "image", image));
+            registerDynamicTexture(minecraft, this.getImageLocation(), "ageratum_image", image);
             PREVIEW_IMAGE_CACHE.put(this.getImageLocation(), new PreviewImageState(modifiedMillis, fileSize, size));
             return size;
         } catch (IOException exception) {

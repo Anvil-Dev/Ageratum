@@ -2,7 +2,6 @@ package dev.anvilcraft.resource.ageratum.client.command;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.DynamicCommandExceptionType;
@@ -21,9 +20,11 @@ import dev.anvilcraft.resource.ageratum.client.feat.structure.StructureProjectio
 import net.minecraft.client.Minecraft;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.IdentifierArgument;
+import net.minecraft.commands.arguments.StringArgument;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
+import net.minecraft.commands.suggestions.SerializableCustomSuggestion;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -50,9 +51,9 @@ import javax.annotation.Nullable;
 @EventBusSubscriber(modid = Ageratum.MOD_ID, value = Dist.CLIENT)
 public class AgeratumCommand {
     private static final SuggestionProvider<CommandSourceStack> SUGGEST_TEMPLATES =
-        (context, builder) -> SharedSuggestionProvider.suggestResource(
+        clientSuggestion((context, builder) -> SuggestionContext.suggestResource(
             AgeratumStructureTemplateManager.listAll(), builder
-        );
+        ));
 
     @Nullable
     private static List<String> cachedNamespaces;
@@ -88,15 +89,15 @@ public class AgeratumCommand {
                         )
                 )
                 .then(
-                    Commands.argument("namespace", StringArgumentType.string())
-                        .suggests(AgeratumCommand::getNamespaceSuggestions)
+                    Commands.argument("namespace", StringArgument.string())
+                        .suggests(clientSuggestion(AgeratumCommand::getNamespaceSuggestions))
                         .executes(AgeratumCommand::openGuide)
                         .then(
-                            Commands.argument("file", StringArgumentType.string())
-                                .suggests(AgeratumCommand::getFileSuggestions)
+                            Commands.argument("file", StringArgument.string())
+                                .suggests(clientSuggestion(AgeratumCommand::getFileSuggestions))
                                 .executes(AgeratumCommand::openGuide)
                                 .then(
-                                    Commands.argument("anchor", StringArgumentType.string())
+                                    Commands.argument("anchor", StringArgument.string())
                                         .executes(AgeratumCommand::openGuide)
                                 )
                         )
@@ -207,12 +208,31 @@ public class AgeratumCommand {
         return 1;
     }
 
+    private static SuggestionProvider<CommandSourceStack> clientSuggestion(SuggestionContext.Provider provider) {
+        return new SerializableCustomSuggestion() {
+            private final SerializableCustomSuggestion.Type<?> type = SerializableCustomSuggestion.singletonType(this);
+
+            @Override
+            public SerializableCustomSuggestion.Type<? extends SerializableCustomSuggestion> type() {
+                return this.type;
+            }
+
+            @Override
+            public CompletableFuture<Suggestions> generate(
+                CommandContext<? extends SuggestionContext> context,
+                SuggestionsBuilder builder
+            ) throws CommandSyntaxException {
+                return provider.getSuggestions(context, builder);
+            }
+        }.toBrigadier();
+    }
+
     private static CompletableFuture<Suggestions> getFileSuggestions(
-        CommandContext<CommandSourceStack> context,
+        CommandContext<? extends SuggestionContext> context,
         SuggestionsBuilder builder
     ) {
         Minecraft minecraft = Minecraft.getInstance();
-        String namespace = StringArgumentType.getString(context, "namespace");
+        String namespace = StringArgument.getString(context, "namespace");
         String languageCode = AgeratumClient.getClientLanguageCode(minecraft);
         String cacheKey = namespace + "/" + languageCode;
         List<String> files = cachedFiles.get(cacheKey);
@@ -227,11 +247,11 @@ public class AgeratumCommand {
             }
             cachedFiles.put(cacheKey, files);
         }
-        return SharedSuggestionProvider.suggest(files, builder);
+        return SuggestionContext.suggest(files, builder);
     }
 
     private static CompletableFuture<Suggestions> getNamespaceSuggestions(
-        CommandContext<CommandSourceStack> context,
+        CommandContext<? extends SuggestionContext> context,
         SuggestionsBuilder builder
     ) {
         Minecraft minecraft = Minecraft.getInstance();
@@ -244,23 +264,23 @@ public class AgeratumCommand {
             cachedNamespaces = namespaces;
             cachedNamespacesLanguage = languageCode;
         }
-        return SharedSuggestionProvider.suggest(cachedNamespaces, builder);
+        return SuggestionContext.suggest(cachedNamespaces, builder);
     }
 
     private static int openGuide(CommandContext<CommandSourceStack> context) {
         String namespace = Ageratum.MOD_ID;
         String file = AgeratumConstants.Guide.INDEX_FILE;
         try {
-            namespace = StringArgumentType.getString(context, "namespace");
+            namespace = StringArgument.getString(context, "namespace");
         } catch (Exception ignore) {
         }
         try {
-            file = StringArgumentType.getString(context, "file");
+            file = StringArgument.getString(context, "file");
         } catch (Exception ignore) {
         }
         String anchor = null;
         try {
-            anchor = StringArgumentType.getString(context, "anchor");
+            anchor = StringArgument.getString(context, "anchor");
         } catch (Exception ignore) {
         }
         return AgeratumClient.openGuide(context, namespace, file, anchor);

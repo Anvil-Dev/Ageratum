@@ -106,9 +106,9 @@ public final class LayoutRegressionTest {
         check(GuideLayout.parseColor("Dark-Blue") == 0xFF0000AA, "legacy color name normalization");
         GuideLayout textTheme = new GuideLayout(id("test:text"), json("{\"colors\":{\"content_text\":\"#EEEEEE\",\"components\":{\"code_block\":{\"syntax\":{\"keyword\":\"#112233\"},\"syntax_spans\":{\"java_keyword\":\"#ABCDEF\"}}}}}"));
         var token = Component.literal("class").setStyle(Style.EMPTY.withColor(0x111111).withInsertion("ageratum:syntax/java_keyword"));
-        textTheme.text(token).visit((style, value) -> { check(style.getColor().getValue() == 0xABCDEF, "span override beats semantic role"); return java.util.Optional.empty(); }, Style.EMPTY);
+        textTheme.text(token).visitUnbounded((style, value) -> { check(style.getColor().getValue() == 0xABCDEF, "span override beats semantic role"); return java.util.Optional.empty(); }, Style.EMPTY);
         var explicit = Component.literal("red").setStyle(Style.EMPTY.withColor(0xFF0000));
-        textTheme.text(explicit).visit((style, value) -> { check(style.getColor().getValue() == 0xFF0000, "explicit document color survives"); return java.util.Optional.empty(); }, Style.EMPTY);
+        textTheme.text(explicit).visitUnbounded((style, value) -> { check(style.getColor().getValue() == 0xFF0000, "explicit document color survives"); return java.util.Optional.empty(); }, Style.EMPTY);
         var cleared = GuideLayoutManager.merge(night.json(), json("{\"textures\":{\"label_primary\":{\"nine_slice\":null}}}"));
         var fallbackTexture = new LayoutTexture(id("test:textures/base.png"), 60, 16, 64, 64, 4, 4, 4, 4, -1);
         var texture = new GuideLayout(id("test:cleared"), cleared).texture("textures.label_primary", fallbackTexture);

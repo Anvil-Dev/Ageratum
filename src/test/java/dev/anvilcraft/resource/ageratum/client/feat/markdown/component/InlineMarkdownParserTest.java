@@ -24,7 +24,7 @@ class InlineMarkdownParserTest {
 
     @Test
     void codeDelimitersAndBackslashesStayLiteral() {
-        assertEquals("\\*`[guide]\\]", MDComponent.textFormat("``\\*`[guide]\\]``").getString());
+        assertEquals("\\*`[guide]\\]", MDComponent.textFormat("``\\*`[guide]\\]``").getString(net.minecraft.network.chat.Component.STRING_SIZE_LIMIT));
     }
 
     private static String expand(String markdown) {

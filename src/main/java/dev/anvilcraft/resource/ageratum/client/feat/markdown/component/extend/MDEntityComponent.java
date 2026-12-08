@@ -13,7 +13,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
-import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.gui.screens.social.EntityPortraitWidget;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
@@ -121,11 +121,10 @@ public final class MDEntityComponent extends MDComponent {
         if (x2 <= x1 || y2 <= y1) return;
         // entity 的画中画接口接收屏幕坐标，不会应用当前 GUI pose。
         ScreenRectangle bounds = new ScreenRectangle(x1, y1, x2 - x1, y2 - y1).transformMaxBounds(graphics.pose());
-        Vector2f mouse = graphics.pose().transformPosition(context.mouseX(), context.mouseY(), new Vector2f());
         float parentScale = (float) Math.hypot(graphics.pose().m00(), graphics.pose().m01());
-        if (entity instanceof LivingEntity living) {
-            InventoryScreen.extractEntityInInventoryFollowsMouse(graphics, bounds.left(), bounds.top(), bounds.right(), bounds.bottom(),
-                Math.max(1, Math.round(30 * parentScale)), 0, mouse.x, mouse.y, living);
+        if (entity instanceof LivingEntity) {
+            EntityPortraitWidget.extractEntityInInventoryFollowsMouse(graphics, bounds.left(), bounds.top(), bounds.right(), bounds.bottom(),
+                Math.max(1.0f, 30.0f * parentScale), 0.0f, entity);
         } else {
             float centerX = (x1 + x2) / 2f;
             float centerY = (y1 + y2) / 2f;

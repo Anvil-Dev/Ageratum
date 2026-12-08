@@ -12,7 +12,6 @@ import dev.anvilcraft.resource.ageratum.client.feat.markdown.component.MDTextCom
 import lombok.extern.slf4j.Slf4j;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 import net.neoforged.fml.loading.FMLLoader;
 
@@ -123,10 +122,10 @@ public class MDLatexComponent extends MDImageComponent {
         }
 
         if (state.status == LatexStatus.FILE_READY) {
-            try (InputStream inputStream = Files.newInputStream(state.cacheFile)) {
-                NativeImage image = NativeImage.read(inputStream);
+            try (InputStream inputStream = Files.newInputStream(state.cacheFile);
+                 NativeImage image = NativeImage.read(inputStream)) {
                 state.size = new MDImageComponent.Size(Math.max(1, image.getWidth()), Math.max(1, image.getHeight()), 1.0f);
-                minecraft.getTextureManager().register(state.textureLocation, new DynamicTexture(() -> "Image", image));
+                MDImageComponent.registerDynamicTexture(minecraft, state.textureLocation, "ageratum_latex", image);
                 state.status = LatexStatus.READY;
             } catch (Exception exception) {
                 log.warn("Failed to register latex texture {}", state.cacheFile, exception);

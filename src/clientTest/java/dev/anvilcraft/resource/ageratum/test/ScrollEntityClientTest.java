@@ -143,11 +143,11 @@ public final class ScrollEntityClientTest {
                 .parseDocument(Identifier.parse("ageratum:scrollbar-test"), "# 滚动条避让检查\n\n"
                     + "<structure id=\"ageratum:ageratum/structure_port.snbt\"/>\n\n" + "正文与结构都为右侧滚动条留出空间。\n\n".repeat(30)), List.of(), false);
         }
-        @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        @Override public void extractRenderState(GuiGraphicsExtractor graphics) {
             check(this.getContentWidth() + 4 < this.getContentViewportWidth(), "content reserves scrollbar gutter");
             int x = (int) ((this.leftPos + this.getContentStartX() + this.getContentViewportWidth() - 2) / this.scale);
             int y = (int) ((this.topPos + this.getContentStartY() + this.getContentHeight() / 2) / this.scale);
-            super.extractRenderState(graphics, x, y, partialTick);
+            super.extractRenderState(graphics, x, y, graphics.partialTicks());
         }
     }
 
@@ -155,7 +155,7 @@ public final class ScrollEntityClientTest {
         private final MDEntityComponent villager = new MDEntityComponent(Identifier.parse("minecraft:villager"), new CompoundTag(), false);
         private final MDEntityComponent trader = new MDEntityComponent(Identifier.parse("minecraft:wandering_trader"), new CompoundTag(), false);
         private EntityScreen() { super(Component.literal("Entity preview regression")); }
-        @Override public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        @Override public void extractRenderState(GuiGraphicsExtractor graphics) {
             graphics.fill(0, 0, this.width, this.height, 0xFFF6EDD5);
             this.preview(graphics, this.villager, 40, 35, 1);
             this.preview(graphics, this.trader, 240, 35, 1.5f);

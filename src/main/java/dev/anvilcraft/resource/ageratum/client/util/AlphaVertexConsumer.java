@@ -2,7 +2,6 @@ package dev.anvilcraft.resource.ageratum.client.util;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.util.Mth;
 
 /**
  * 为顶点流统一缩放透明度的包装器。
@@ -13,15 +12,15 @@ public class AlphaVertexConsumer implements VertexConsumer {
 
     public AlphaVertexConsumer(VertexConsumer delegate, float alphaMultiplier) {
         this.delegate = delegate;
-        this.alphaMultiplier = Mth.clamp(alphaMultiplier, 0.0f, 1.0f);
+        this.alphaMultiplier = Math.clamp(alphaMultiplier, 0.0f, 1.0f);
     }
 
     private int scaleAlpha(int alpha) {
-        return Mth.clamp(Math.round(alpha * this.alphaMultiplier), 0, 255);
+        return Math.clamp(Math.round(alpha * this.alphaMultiplier), 0, 255);
     }
 
     private float scaleAlpha(float alpha) {
-        return Mth.clamp(alpha * this.alphaMultiplier, 0.0f, 1.0f);
+        return Math.clamp(alpha * this.alphaMultiplier, 0.0f, 1.0f);
     }
 
     @Override

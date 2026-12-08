@@ -28,7 +28,7 @@ sourceSets.test {
 // Verify the unpublished renderer port without replacing unrelated library modules.
 if (providers.gradleProperty('anvillibRenderingJar').isPresent()) {
     configurations.configureEach {
-        exclude group: 'dev.anvilcraft.lib', module: 'anvillib-rendering-neoforge-26.3'
+        exclude group: 'dev.anvilcraft.lib', module: 'anvillib-rendering-neoforge-26.4'
     }
     dependencies {
         implementation files(providers.gradleProperty('anvillibRenderingJar').get())

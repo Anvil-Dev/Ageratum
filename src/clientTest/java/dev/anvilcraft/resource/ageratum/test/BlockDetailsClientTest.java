@@ -22,8 +22,7 @@ final class BlockDetailsClientTest {
             nbt:{id:"minecraft:chest",ExtraData:{StartMode:2b,WaitingTime:17,SignalDuration:41},
             Items:[{Slot:0b,id:"minecraft:diamond",count:23}]}}],entities:[]}
             """);
-        StructureTemplate template = new StructureTemplate();
-        template.load(mc.level.registryAccess().lookupOrThrow(Registries.BLOCK), data);
+        StructureTemplate template = StructureTemplate.load(mc.level.registryAccess().lookupOrThrow(Registries.BLOCK), data);
         BlockPos origin = new BlockPos(-4, 0, -3);
         var level = StructureSandboxFactory.create(mc.level, template, origin);
         check(level != null && level.getBlockEntity(origin) != null, "chest is loaded in sandbox");
@@ -33,7 +32,8 @@ final class BlockDetailsClientTest {
         String pulseText = pulse.stream().map(Component::getString).reduce("", (a, b) -> a + "\n" + b);
         check(pulseText.contains("17") && pulseText.contains("41") && !pulseText.contains("ExtraData.StartMode"),
             "pulse timing and mode use saved data and translations");
-        var session = dev.anvilcraft.lib.v2.rendering.preview.gui.StructureGuiSession.create(mc, template, origin);
+        var session = dev.anvilcraft.lib.v2.rendering.preview.gui.StructureGuiSession.create(
+            mc, template, StructureSandboxFactory.centeredPlacement(template));
         check(session != null && session.screen().getMenu().getSlot(0).getItem().getCount() == 23, "native menu displays inventory");
         saved.remove("ExtraData");
         check(level.getStructureBlockEntityData(origin).contains("ExtraData"), "callers cannot mutate snapshot");

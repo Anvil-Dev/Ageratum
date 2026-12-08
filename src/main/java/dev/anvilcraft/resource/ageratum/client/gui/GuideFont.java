@@ -6,6 +6,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.StringSplitter;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.locale.Language;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.Style;
 import net.minecraft.util.FormattedCharSink;
@@ -58,7 +59,7 @@ public final class GuideFont {
 
     public String plainSubstrByWidth(String text, int width) {
         // Titles may contain legacy § codes; count only visible glyphs, as width() does.
-        return this.splitter.headByWidth(FormattedText.of(text), Math.max(0, width), Style.EMPTY).getString();
+        return this.splitter.headByWidth(FormattedText.of(text), Math.max(0, width), Style.EMPTY).getString(Component.STRING_SIZE_LIMIT);
     }
 
     public List<FormattedCharSequence> split(FormattedText text, int width) {

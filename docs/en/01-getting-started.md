@@ -6,7 +6,7 @@ This guide will help you integrate Ageratum into your NeoForge mod in under 5 mi
 
 ## 1. Add the Dependency
 
-Set `ageratum_version` in `gradle.properties` to the Ageratum build for Minecraft 26.3, then add the dependency to `build.gradle`.
+Set `ageratum_version` in `gradle.properties` to the Ageratum build for Minecraft 26.4, then add the dependency to `build.gradle`.
 
 ```groovy
 repositories {
@@ -18,9 +18,9 @@ repositories {
 
 dependencies {
     // API-only dependency (not bundled in your jar)
-    compileOnly "dev.anvilcraft.resource:ageratum-neoforge-26.3:${ageratum_version}"
+    compileOnly "dev.anvilcraft.resource:ageratum-neoforge-26.4:${ageratum_version}"
     // Also add runtimeOnly if you need it during local testing
-    runtimeOnly "dev.anvilcraft.resource:ageratum-neoforge-26.3:${ageratum_version}"
+    runtimeOnly "dev.anvilcraft.resource:ageratum-neoforge-26.4:${ageratum_version}"
 }
 ```
 

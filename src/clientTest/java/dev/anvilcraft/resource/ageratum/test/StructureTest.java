@@ -205,7 +205,7 @@ public final class StructureTest {
                 mc.player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,
                     dev.anvilcraft.resource.ageratum.init.AgeratumItems.DEFAULT_GUIDE_ITEM.get().getDefaultInstance());
                 control = true;
-                var scroll = new InputEvent.MouseScrollingEvent(0, 1, new org.joml.Vector2i(0, 1), false, false, false, 0, 0);
+                var scroll = new InputEvent.MouseScrollingEvent(0, 1, new org.joml.Vector2i(0, 1), 0, 0);
                 StructureProjectionManager.onMouseScrolling(scroll);
                 control = false;
                 check(scroll.isCanceled(), "control wheel consumes scroll");
@@ -316,7 +316,7 @@ public final class StructureTest {
     private final class Preview extends Screen {
         Preview() { super(Component.literal("Structure port")); }
         @Override public boolean isPauseScreen() { return false; }
-        @Override public void extractRenderState(GuiGraphicsExtractor graphics, int x, int y, float partialTick) {
+        @Override public void extractRenderState(GuiGraphicsExtractor graphics) {
             graphics.fill(0, 0, this.width, this.height, 0xFFF1E6CD);
             graphics.pose().pushMatrix();
             graphics.pose().translate(20, 30);

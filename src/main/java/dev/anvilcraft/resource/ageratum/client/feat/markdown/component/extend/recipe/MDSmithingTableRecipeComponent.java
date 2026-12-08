@@ -15,6 +15,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeType;
@@ -24,10 +25,13 @@ import net.minecraft.world.item.crafting.SmithingTrimRecipe;
 import net.minecraft.world.item.equipment.trim.ArmorTrim;
 import net.minecraft.world.item.equipment.trim.TrimMaterial;
 import net.minecraft.world.item.equipment.trim.TrimPattern;
+import net.neoforged.neoforge.common.crafting.ICustomIngredient;
+import net.neoforged.neoforge.common.crafting.IngredientType;
 import org.joml.Matrix3x2fStack;
 
 import java.util.Optional;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 /**
  * 锻造台配方渲染组件。
@@ -50,6 +54,28 @@ public class MDSmithingTableRecipeComponent extends MDRecipeComponent {
      */
     private final Supplier<ItemStack> resultSupplier;
 
+    private static final Ingredient EMPTY_INGREDIENT = new Ingredient(new ICustomIngredient() {
+        @Override
+        public boolean test(ItemStack stack) {
+            return false;
+        }
+
+        @Override
+        public Stream<Holder<Item>> items() {
+            return Stream.empty();
+        }
+
+        @Override
+        public boolean isSimple() {
+            return false;
+        }
+
+        @Override
+        public IngredientType<?> getType() {
+            return null;
+        }
+    });
+
     /**
      * 创建锻造台配方组件。
      */
@@ -59,10 +85,7 @@ public class MDSmithingTableRecipeComponent extends MDRecipeComponent {
         if (level == null) {
             throw new IllegalStateException("ClientLevel cannot be null while creating MDSmithingTableRecipeComponent!");
         }
-        /* TODO
-        this.ingredients = NonNullList.withSize(3, Ingredient.EMPTY);
-         */
-        this.ingredients = NonNullList.create();
+        this.ingredients = NonNullList.withSize(3, EMPTY_INGREDIENT);
         this.ingredients.set(0, MDSmithingTableRecipeComponent.getRecipeTemplate(recipe));
         this.ingredients.set(1, MDSmithingTableRecipeComponent.getRecipeBase(recipe));
         this.ingredients.set(2, MDSmithingTableRecipeComponent.getRecipeAddition(recipe));
@@ -96,9 +119,9 @@ public class MDSmithingTableRecipeComponent extends MDRecipeComponent {
 
     private static Ingredient getRecipeTemplate(SmithingRecipe smithingRecipe) {
         return switch (smithingRecipe) {
-            case SmithingTransformRecipe recipe -> ((SmithingTransformRecipeAccessor) recipe).template().orElseThrow();
+            case SmithingTransformRecipe recipe -> ((SmithingTransformRecipeAccessor) recipe).template().orElse(EMPTY_INGREDIENT);
             case SmithingTrimRecipe recipe -> ((SmithingTrimRecipeAccessor) recipe).template();
-            default -> Ingredient.of();
+            default -> EMPTY_INGREDIENT;
         };
     }
 
@@ -106,15 +129,15 @@ public class MDSmithingTableRecipeComponent extends MDRecipeComponent {
         return switch (smithingRecipe) {
             case SmithingTransformRecipe recipe -> ((SmithingTransformRecipeAccessor) recipe).base();
             case SmithingTrimRecipe recipe -> ((SmithingTrimRecipeAccessor) recipe).base();
-            default -> Ingredient.of();
+            default -> EMPTY_INGREDIENT;
         };
     }
 
     private static Ingredient getRecipeAddition(SmithingRecipe smithingRecipe) {
         return switch (smithingRecipe) {
-            case SmithingTransformRecipe recipe -> ((SmithingTransformRecipeAccessor) recipe).addition().orElseThrow();
+            case SmithingTransformRecipe recipe -> ((SmithingTransformRecipeAccessor) recipe).addition().orElse(EMPTY_INGREDIENT);
             case SmithingTrimRecipe recipe -> ((SmithingTrimRecipeAccessor) recipe).addition();
-            default -> Ingredient.of();
+            default -> EMPTY_INGREDIENT;
         };
     }
 

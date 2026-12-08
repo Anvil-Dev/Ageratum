@@ -200,9 +200,9 @@ final class LayoutClientTest {
         var mc = Minecraft.getInstance();
         double original = AgeratumClient.CONFIG.scale;
         var reset = new net.minecraft.client.input.KeyEvent(InputConstants.KEY_0, SDLKeycode.SDLK_0,
-            InputConstants.MOD_CONTROL);
+            InputConstants.MOD_CONTROL, false);
         var keypadReset = new net.minecraft.client.input.KeyEvent(InputConstants.KEY_NUMPAD0, SDLKeycode.SDLK_KP_0,
-            InputConstants.MOD_CONTROL);
+            InputConstants.MOD_CONTROL, false);
         try {
             var first = new TestScreen("# First", "ageratum_zoom_test_a");
             mc.gui.setScreen(first);
@@ -221,7 +221,7 @@ final class LayoutClientTest {
             var reopened = new TestScreen("# Reopened", "ageratum_zoom_test_a");
             mc.gui.setScreen(reopened);
             check(reopened.getZoom() == saved, "reopening restores namespace zoom");
-            reopened.keyPressed(new net.minecraft.client.input.KeyEvent(InputConstants.KEY_0, SDLKeycode.SDLK_0, 0));
+            reopened.keyPressed(new net.minecraft.client.input.KeyEvent(InputConstants.KEY_0, SDLKeycode.SDLK_0, 0, false));
             check(reopened.getZoom() == saved, "unmodified zero does not reset zoom");
             AgeratumClient.CONFIG.scale = 1.375;
             reopened.tick();
@@ -324,7 +324,7 @@ final class LayoutClientTest {
             return super.mouseScrolled(x, y, scrollX, scrollY, control, shift);
         }
         @Override
-        public void extractRenderState(net.minecraft.client.gui.GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        public void extractRenderState(net.minecraft.client.gui.GuiGraphicsExtractor graphics) {
             check(graphics.guiWidth() == this.width && graphics.guiHeight() == this.height, "graphics viewport matches fractional guide viewport");
             var window = Minecraft.getInstance().getWindow();
             int windowWidth = window.getGuiScaledWidth();
@@ -341,7 +341,7 @@ final class LayoutClientTest {
                 probeX = (int) reset.x();
                 probeY = (int) reset.y();
             }
-            super.extractRenderState(graphics, probeX, probeY, partialTick);
+            super.extractRenderState(graphics, probeX, probeY, graphics.partialTicks());
             if (this.captureZoom && this.zoomSlider.opacity() >= 0.99f) this.opaqueZoomFrames++;
         }
         void verifyDirectoryInput() {
@@ -364,7 +364,7 @@ final class LayoutClientTest {
         void verifyText() {
             var component = this.parsedComponents.getFirst();
             var themed = this.layout.text(component.getText());
-            check(themed.getString().equals("Layout regression"), "themed heading text intact");
+            check(themed.getString(Component.STRING_SIZE_LIMIT).equals("Layout regression"), "themed heading text intact");
             var lines = GuideFont.get().split(themed, 300);
             for (var line : lines) line.accept((index, style, codePoint) -> {
                 check(style.isBold(), "themed heading preserves bold style at " + index);
@@ -423,7 +423,7 @@ final class LayoutClientTest {
             this.mouseScrolled(0, 0, 0, 1, true, false);
             this.mouseScrolled(0, 0, 0, -1, true, false);
             this.keyPressed(new net.minecraft.client.input.KeyEvent(InputConstants.KEY_0, SDLKeycode.SDLK_0,
-                InputConstants.MOD_CONTROL));
+                InputConstants.MOD_CONTROL, false));
         }
 
         void prepareZoomCapture(boolean hoverReset) {

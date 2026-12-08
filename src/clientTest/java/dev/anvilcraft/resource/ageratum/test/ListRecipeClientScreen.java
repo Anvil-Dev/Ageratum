@@ -29,7 +29,7 @@ final class ListRecipeClientScreen extends Screen {
         var original = key.getKey();
         try {
             key.setKey(InputConstants.UNKNOWN);
-            ScrollEntityClientTest.check(keyList.getText().getString().equals("按住 " + key.getTranslatedKeyMessage().getString() + " 操作"),
+            ScrollEntityClientTest.check(keyList.getText().getString(net.minecraft.network.chat.Component.STRING_SIZE_LIMIT).equals("按住 " + key.getTranslatedKeyMessage().getString() + " 操作"),
                 "inline key resolves inside lists and follows rebinding");
         } finally {
             key.setKey(original);
@@ -72,7 +72,7 @@ final class ListRecipeClientScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
         graphics.fill(0, 0, this.width, this.height, 0xFFF6EDD5);
         this.draw(graphics, this.list, 20, 20, 190, 1.5f);
         this.draw(graphics, this.recipes, 340, 20, 440, 1);

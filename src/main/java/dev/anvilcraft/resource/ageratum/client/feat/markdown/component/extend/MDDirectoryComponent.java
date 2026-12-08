@@ -39,7 +39,7 @@ public final class MDDirectoryComponent extends MDComponent {
         slugCounts.put(HeadingAnchor.fromTitle(TITLE), 1);
         for (MDComponent component : components) {
             if (!(component instanceof MDHeaderComponent header) || !header.isSourceHeading()) continue;
-            String title = header.getText().getString().trim();
+            String title = header.getText().getString(net.minecraft.network.chat.Component.STRING_SIZE_LIMIT).trim();
             if (title.isEmpty()) continue;
             String slug = HeadingAnchor.fromTitle(title);
             headings.add(new Heading(header.getLevel(), title, slug));

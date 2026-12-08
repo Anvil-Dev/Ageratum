@@ -12,7 +12,6 @@ import dev.anvilcraft.resource.ageratum.client.feat.markdown.component.MDTextCom
 import dev.anvilcraft.resource.ageratum.client.feat.structure.AgeratumStructureTemplateManager;
 import dev.anvilcraft.resource.ageratum.client.feat.structure.StructureProjectionApi;
 import dev.anvilcraft.resource.ageratum.client.gui.GuideScreen;
-import dev.anvilcraft.resource.ageratum.client.gui.GuideScreen;
 import dev.anvilcraft.resource.ageratum.client.util.RelativePathResolver;
 import dev.anvilcraft.lib.v2.rendering.preview.ViewportCameraRig;
 import dev.anvilcraft.lib.v2.rendering.preview.level.SandboxRenderLevel;
@@ -22,7 +21,6 @@ import dev.anvilcraft.lib.v2.rendering.preview.level.StructureSandboxFactory;
 import lombok.extern.slf4j.Slf4j;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.Vec3i;
@@ -38,7 +36,6 @@ import net.minecraft.nbt.TagParser;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
-import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
@@ -410,7 +407,7 @@ public final class MDNBTStructureComponent extends MDComponent {
                 this.visibleLayerCount = this.totalLayerCount;
                 this.layerPreviewInitialized = true;
             } else {
-                this.visibleLayerCount = Mth.clamp(this.visibleLayerCount, 1, this.totalLayerCount);
+                this.visibleLayerCount = Math.clamp(this.visibleLayerCount, 1, this.totalLayerCount);
             }
         }
     }
@@ -464,7 +461,7 @@ public final class MDNBTStructureComponent extends MDComponent {
     }
 
     private static float clamp(float value, float min, float max) {
-        return Mth.clamp(value, min, max);
+        return Math.clamp(value, min, max);
     }
 
     public int scale(int maxX, int value) {

@@ -3,7 +3,7 @@ package dev.anvilcraft.resource.ageratum.client.layout;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 
 /** Source frame dimensions are independent from destination bounds and atlas dimensions. */
@@ -76,7 +76,7 @@ public record LayoutTexture(Identifier location, int width, int height, int atla
 
     private void blit(GuiGraphicsExtractor graphics, int x, int y, int width, int height, int u, int v, int sw, int sh, int color) {
         if (width <= 0 || height <= 0) return;
-        graphics.blit(RenderPipelines.GUI_TEXTURED, this.location, x, y, u, v, width, height,
+        graphics.blit(GuiPipeline.TEXTURED, this.location, x, y, u, v, width, height,
             sw, sh, this.atlasWidth, this.atlasHeight, color);
     }
 }

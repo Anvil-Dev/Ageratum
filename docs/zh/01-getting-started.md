@@ -6,7 +6,7 @@
 
 ## 1. 添加依赖
 
-在 `gradle.properties` 中将 `ageratum_version` 设为适用于 Minecraft 26.3 的藿香构建版本，然后在 `build.gradle` 中引入依赖。
+在 `gradle.properties` 中将 `ageratum_version` 设为适用于 Minecraft 26.4 的藿香构建版本，然后在 `build.gradle` 中引入依赖。
 
 ```groovy
 repositories {
@@ -18,9 +18,9 @@ repositories {
 
 dependencies {
     // 仅作为 API 依赖（不打包进你的 jar）
-    compileOnly "dev.anvilcraft.resource:ageratum-neoforge-26.3:${ageratum_version}"
+    compileOnly "dev.anvilcraft.resource:ageratum-neoforge-26.4:${ageratum_version}"
     // 如果需要运行时测试，也可以加 runtimeOnly
-    runtimeOnly "dev.anvilcraft.resource:ageratum-neoforge-26.3:${ageratum_version}"
+    runtimeOnly "dev.anvilcraft.resource:ageratum-neoforge-26.4:${ageratum_version}"
 }
 ```
 

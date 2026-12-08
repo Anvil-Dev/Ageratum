@@ -21,7 +21,7 @@ public class GitHubLoadingScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
+    public void extractRenderState(GuiGraphicsExtractor guiGraphics) {
         this.extractTransparentBackground(guiGraphics);
         Component text = this.failed
                          ? Component.translatable("gui.ageratum.github.load_failed").withStyle(ChatFormatting.RED)

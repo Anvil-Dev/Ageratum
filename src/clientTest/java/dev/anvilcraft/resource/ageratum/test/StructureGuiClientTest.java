@@ -29,8 +29,8 @@ final class StructureGuiClientTest {
         try (var stream = mc.getResourceManager().getResource(location).orElseThrow().open()) {
             text = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
         }
-        StructureTemplate template = new StructureTemplate();
-        template.load(mc.level.registryAccess().lookupOrThrow(Registries.BLOCK), TagParser.parseCompoundFully(text));
+        StructureTemplate template = StructureTemplate.load(
+            mc.level.registryAccess().lookupOrThrow(Registries.BLOCK), TagParser.parseCompoundFully(text));
         BlockPos origin = StructureSandboxFactory.centeredPlacement(template);
         var originalMenu = mc.player.containerMenu;
         if (net.neoforged.fml.ModList.get().isLoaded("anvilcraft")) {

@@ -1,5 +1,5 @@
 modLoader="javafml"
-loaderVersion="[12,)"
+loaderVersion="[13,)"
 license="MIT"
 [[mods]]
 modId="ageratum_structure_test"
