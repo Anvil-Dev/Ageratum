@@ -1,5 +1,6 @@
 package dev.anvilcraft.resource.ageratum.client.feat.structure;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.anvilcraft.lib.v2.rendering.projection.ProjectionRenderer;
 import dev.anvilcraft.lib.v2.rendering.projection.ProjectionScene;
@@ -21,6 +22,7 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemp
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
@@ -28,6 +30,7 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import org.jetbrains.annotations.Nullable;
 
+import java.lang.reflect.Method;
 import java.util.Collection;
 import java.util.Objects;
 import java.util.Set;
@@ -202,10 +205,37 @@ public final class StructureProjectionManager {
         if (projection == null || minecraft.level == null || projection.isNotInLevel(minecraft.level)) {
             return;
         }
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
+        if (IrisHooks.isRenderingShadows()) {
+            return;
+        }
+        boolean shaders = IrisHooks.isShaderEnabled();
+        var stage = shaders
+            ? RenderLevelStageEvent.Stage.AFTER_LEVEL
+            : RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS;
+        if (event.getStage() != stage) {
             return;
         }
 
+        if (shaders) {
+            var matrices = RenderSystem.getModelViewStack();
+            matrices.pushMatrix().set(event.getModelViewMatrix());
+            RenderSystem.applyModelViewMatrix();
+            try {
+                renderProjection(event, minecraft, projection);
+            } finally {
+                matrices.popMatrix();
+                RenderSystem.applyModelViewMatrix();
+            }
+        } else {
+            renderProjection(event, minecraft, projection);
+        }
+    }
+
+    private static void renderProjection(
+        RenderLevelStageEvent event,
+        Minecraft minecraft,
+        ActiveProjection projection
+    ) {
         PoseStack poseStack = event.getPoseStack();
         projection.ensureMesh();
         Vec3 cameraPos = event.getCamera().getPosition();
@@ -329,6 +359,52 @@ public final class StructureProjectionManager {
                 return new AxisStep(look.x() >= 0.0d ? Direction.EAST : Direction.WEST);
             }
             return new AxisStep(look.z() >= 0.0d ? Direction.SOUTH : Direction.NORTH);
+        }
+    }
+
+    private static final class IrisHooks {
+        private static final @Nullable Object API;
+        private static final @Nullable Method IS_SHADER_PACK_IN_USE;
+        private static final @Nullable Method IS_RENDERING_SHADOW_PASS;
+
+        static {
+            Object api = null;
+            Method isShaderPackInUse = null;
+            Method isRenderingShadowPass = null;
+            if (ModList.get().isLoaded("iris") || ModList.get().isLoaded("oculus")) {
+                try {
+                    Class<?> irisApiClass = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
+                    api = irisApiClass.getMethod("getInstance").invoke(null);
+                    isShaderPackInUse = irisApiClass.getMethod("isShaderPackInUse");
+                    isRenderingShadowPass = irisApiClass.getMethod("isRenderingShadowPass");
+                } catch (Throwable ignored) {
+                    api = null;
+                    isShaderPackInUse = null;
+                    isRenderingShadowPass = null;
+                }
+            }
+            API = api;
+            IS_SHADER_PACK_IN_USE = isShaderPackInUse;
+            IS_RENDERING_SHADOW_PASS = isRenderingShadowPass;
+        }
+
+        private static boolean isShaderEnabled() {
+            return invokeFlag(IS_SHADER_PACK_IN_USE);
+        }
+
+        private static boolean isRenderingShadows() {
+            return invokeFlag(IS_RENDERING_SHADOW_PASS);
+        }
+
+        private static boolean invokeFlag(@Nullable Method method) {
+            if (API == null || method == null) {
+                return false;
+            }
+            try {
+                return Boolean.TRUE.equals(method.invoke(API));
+            } catch (Throwable ignored) {
+                return false;
+            }
         }
     }
 }
