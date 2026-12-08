@@ -72,6 +72,7 @@ class ReleasePipelineTest(unittest.TestCase):
         self.assertEqual([(m["line"], m["sha"], m["java"]) for m in matrix], [
             ("1.21.1", SHAS["1.21.1"], "21"), ("26.1.2", SHAS["26.1.2"], "25"),
             ("26.2", SHAS["26.2"], "25"), ("26.3", SHAS["26.3"], "25"),
+            ("26.4", SHAS["26.4"], "25"),
         ])
 
     @patch.dict(os.environ, ENV)
@@ -99,7 +100,7 @@ class ReleasePipelineTest(unittest.TestCase):
             for line, sha in SHAS.items():
                 folder = root / "bundles" / f"build-{line}" / "dist"
                 entry = upload_entry(line, folder, sha)
-                if line == "26.3":
+                if line == "26.4":
                     (folder / entry["jar"]).write_bytes(b"oops")
             api.reset_mock()
             with patch.dict(os.environ, {"DRY_RUN": "false"}):
@@ -140,8 +141,8 @@ class ReleasePipelineTest(unittest.TestCase):
                   patch.object(release, "release_by_tag", return_value=draft),
                   patch.object(release, "github", return_value=dict(draft, draft=False)) as api,
                   patch.object(release, "commit_status", side_effect=lambda _sha, context:
-                               None if context.endswith("26.3/curseforge/sources") else {"state": "success"})):
-                with self.assertRaisesRegex(ValueError, "curseforge/sources has not published 26.3"):
+                               None if context.endswith("26.4/curseforge/sources") else {"state": "success"})):
+                with self.assertRaisesRegex(ValueError, "curseforge/sources has not published 26.4"):
                     release.publish(TAG)
                 api.assert_not_called()
                 with patch.object(release, "commit_status", return_value={"state": "success"}):
@@ -155,12 +156,12 @@ class ReleasePipelineTest(unittest.TestCase):
               patch.object(release, "release_by_tag", return_value={"draft": True}),
               patch.object(release, "github") as api):
             with self.assertRaisesRegex(ValueError, "requires a public release"):
-                release.bump(TAG, "26.3")
+                release.bump(TAG, "26.4")
             api.assert_not_called()
 
     @patch.dict(os.environ, ENV)
     def test_bump_writes_only_a_fast_forward_commit_to_each_release_branch(self):
-        for line in ("1.21.1", "26.1.2", "26.2", "26.3"):
+        for line in ("1.21.1", "26.1.2", "26.2", "26.3", "26.4"):
             with self.subTest(line=line):
                 self.check_bump(line)
 
@@ -210,8 +211,8 @@ class ReleasePipelineTest(unittest.TestCase):
 
     @patch.dict(os.environ, ENV)
     def test_bump_rejects_concurrent_branch_updates_without_creating_a_pr_or_ref(self):
-        self.check_bump("26.3", race="ref-read")
-        self.check_bump("26.3", race="patch")
+        self.check_bump("26.4", race="ref-read")
+        self.check_bump("26.4", race="patch")
 
     @patch.dict(os.environ, ENV)
     def test_bump_is_idempotent_and_preserves_diverged_versions(self):
