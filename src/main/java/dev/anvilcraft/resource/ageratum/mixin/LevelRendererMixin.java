@@ -1,5 +1,6 @@
 package dev.anvilcraft.resource.ageratum.mixin;
 
+import dev.anvilcraft.lib.v2.rendering.integration.IrisSupport;
 import dev.anvilcraft.resource.ageratum.client.feat.structure.StructureProjectionManager;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
@@ -17,6 +18,8 @@ public abstract class LevelRendererMixin {
     // Both transparency modes have closed their passes here. The world depth and view matrix are still active.
     @Inject(method = "executeOutline", at = @At("HEAD"))
     private void ageratum$renderStructureProjection(CallbackInfo ci) {
-        StructureProjectionManager.renderProjection(this.levelRenderState.cameraRenderState);
+        if (!IrisSupport.isShaderEnabled()) {
+            StructureProjectionManager.renderProjection(this.levelRenderState.cameraRenderState);
+        }
     }
 }
