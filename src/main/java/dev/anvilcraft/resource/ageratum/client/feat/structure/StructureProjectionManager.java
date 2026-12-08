@@ -1,6 +1,8 @@
 package dev.anvilcraft.resource.ageratum.client.feat.structure;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.anvilcraft.lib.v2.rendering.integration.IrisSupport;
 import dev.anvilcraft.lib.v2.rendering.projection.ProjectionScene;
 import dev.anvilcraft.lib.v2.rendering.projection.ProjectionRenderer;
 import dev.anvilcraft.resource.ageratum.Ageratum;
@@ -26,6 +28,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Collection;
@@ -181,6 +184,20 @@ public final class StructureProjectionManager {
         }
         while (AgeratumKeyMappings.LAYER_DOWN_KEY.consumeClick()) {
             projection.shrinkVisibleLayers();
+        }
+    }
+
+    @SubscribeEvent
+    public static void onRenderAfterLevel(RenderLevelStageEvent.AfterLevel event) {
+        if (activeProjection == null || !IrisSupport.isShaderEnabled()) {
+            return;
+        }
+        var matrices = RenderSystem.getModelViewStack();
+        matrices.pushMatrix().set(event.getModelViewMatrix());
+        try {
+            renderProjection(event.getLevelRenderState().cameraRenderState);
+        } finally {
+            matrices.popMatrix();
         }
     }
 
