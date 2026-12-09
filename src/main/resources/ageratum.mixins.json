@@ -13,7 +13,6 @@
     "GuiGraphicsExtractorMixin",
     "LevelRendererMixin",
     "MouseHandlerMixin",
-    "PreviewEntityIdMixin",
     "accessor.StringSplitterAccessor"
   ],
   "injectors": {
