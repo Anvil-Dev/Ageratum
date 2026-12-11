@@ -11,9 +11,7 @@ import dev.anvilcraft.resource.ageratum.client.feat.markdown.GuideDocumentCache;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.FormattedText;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.inventory.tooltip.TooltipComponent;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -27,7 +25,6 @@ import javax.annotation.Nullable;
 
 @EventBusSubscriber(modid = Ageratum.MOD_ID, value = Dist.CLIENT)
 public final class BoundItemGuideNavigator {
-    private static final long HOLD_DURATION_MS = AgeratumConstants.ItemBinding.HOLD_DURATION_MS;
     private static final long HOVER_STALE_MS = AgeratumConstants.ItemBinding.HOVER_STALE_MS;
 
     @Nullable
@@ -44,10 +41,16 @@ public final class BoundItemGuideNavigator {
 
     @SubscribeEvent
     public static void onTooltipGather(RenderTooltipEvent.GatherComponents event) {
-        ItemStack stack = event.getItemStack();
+        Component tooltipLine = resolveBoundTooltipLine(event.getItemStack());
+        if (tooltipLine != null) {
+            event.getTooltipElements().add(Either.left(tooltipLine));
+        }
+    }
+
+    public static @Nullable Component resolveBoundTooltipLine(ItemStack stack) {
         if (stack.isEmpty()) {
             hoveredDocumentLocation = null;
-            return;
+            return null;
         }
 
         Minecraft minecraft = Minecraft.getInstance();
@@ -55,13 +58,13 @@ public final class BoundItemGuideNavigator {
         Optional<Identifier> targetDocument = GuideDocumentCache.getFirstDocumentByItemStack(stack, languageCode);
         if (targetDocument.isEmpty()) {
             hoveredDocumentLocation = null;
-            return;
+            return null;
         }
 
         // GitHub 远程指南不注册"按住 W 寻思"行为
         if (GitHubAssetResolver.isGitHubLocation(targetDocument.get())) {
             hoveredDocumentLocation = null;
-            return;
+            return null;
         }
 
         long now = System.currentTimeMillis();
@@ -70,26 +73,22 @@ public final class BoundItemGuideNavigator {
         hoverSeenAtMs = now;
 
         double progress = getCurrentProgressPercent(now, documentLocation, isWDown());
-        List<Either<FormattedText, TooltipComponent>> tooltipElements = event.getTooltipElements();
         if (progress <= 0) {
-            tooltipElements.add(Either.left(
-                Component.translatable("tooltip.ageratum.bind_item_hold", Component.keybind("key.ageratum.more_info"))
-                    .withStyle(ChatFormatting.GRAY)
-            ));
-        } else {
-            final int MAX_COUNT = 20;
-            int count = (int) Math.round(MAX_COUNT * progress);
-            StringBuilder processed = new StringBuilder();
-            processed.repeat("|", Math.clamp(count, 0, MAX_COUNT));
-            StringBuilder remaining = new StringBuilder();
-            remaining.repeat("|", Math.clamp(MAX_COUNT - count, 0, MAX_COUNT));
-            Component progressComponent = Component.empty()
-                .append(Component.literal("[").withStyle(ChatFormatting.WHITE))
-                .append(Component.literal(processed.toString()).withStyle(ChatFormatting.WHITE))
-                .append(Component.literal(remaining.toString()).withStyle(ChatFormatting.DARK_GRAY))
-                .append(Component.literal("]").withStyle(ChatFormatting.WHITE));
-            tooltipElements.add(Either.left(progressComponent));
+            return Component.translatable("tooltip.ageratum.bind_item_hold", Component.keybind("key.ageratum.more_info"))
+                .withStyle(ChatFormatting.GRAY);
         }
+
+        final int MAX_COUNT = 20;
+        int count = (int) Math.round(MAX_COUNT * progress);
+        StringBuilder processed = new StringBuilder();
+        processed.repeat("|", Math.clamp(count, 0, MAX_COUNT));
+        StringBuilder remaining = new StringBuilder();
+        remaining.repeat("|", Math.clamp(MAX_COUNT - count, 0, MAX_COUNT));
+        return Component.empty()
+            .append(Component.literal("[").withStyle(ChatFormatting.WHITE))
+            .append(Component.literal(processed.toString()).withStyle(ChatFormatting.WHITE))
+            .append(Component.literal(remaining.toString()).withStyle(ChatFormatting.DARK_GRAY))
+            .append(Component.literal("]").withStyle(ChatFormatting.WHITE));
     }
 
     @SubscribeEvent
@@ -119,7 +118,7 @@ public final class BoundItemGuideNavigator {
             return;
         }
 
-        if (openedDuringCurrentHold || holdStartAtMs < 0L || now - holdStartAtMs < HOLD_DURATION_MS) {
+        if (openedDuringCurrentHold || holdStartAtMs < 0L || now - holdStartAtMs < getHoldDurationMs()) {
             return;
         }
 
@@ -133,11 +132,18 @@ public final class BoundItemGuideNavigator {
             return 0;
         }
         long elapsed = Math.max(0L, now - holdStartAtMs);
-        return Math.min(100L, (double) elapsed / HOLD_DURATION_MS);
+        return Math.min(1.0d, (double) elapsed / getHoldDurationMs());
+    }
+
+    private static long getHoldDurationMs() {
+        return Math.max(1L, AgeratumClient.CONFIG.itemBindingHoldDurationMs);
     }
 
     private static boolean isWDown() {
-        return InputConstants.isKeyDown(AgeratumKeyMappings.W_KEY_MAPPING.getKey().getValue());
+        InputConstants.Key key = AgeratumKeyMappings.W_KEY_MAPPING.getKey();
+        return key.getType() == InputConstants.Type.KEYBOARD
+            && key.getValue() != InputConstants.UNKNOWN.getValue()
+            && InputConstants.isKeyDown(key.getValue());
     }
 
     private static void resetHoldState() {
