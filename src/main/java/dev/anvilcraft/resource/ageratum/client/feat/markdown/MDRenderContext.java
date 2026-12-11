@@ -8,11 +8,12 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.client.gui.screens.inventory.tooltip.DefaultTooltipPositioner;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.tooltip.TooltipComponent;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.client.ClientHooks;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.BiConsumer;
@@ -79,14 +80,21 @@ public record MDRenderContext(
     }
 
     public void addTooltip(ItemStack stack) {
-        this.tooltips.add(new Tooltip(Screen.getTooltipFromItem(Minecraft.getInstance(), stack), stack.getTooltipImage()));
+        this.tooltips.add(new Tooltip(Screen.getTooltipFromItem(Minecraft.getInstance(), stack), stack.getTooltipImage(), stack));
     }
 
     public void addTooltip(Component text) {
-        this.tooltips.add(new Tooltip(List.of(text), Optional.empty()));
+        this.tooltips.add(new Tooltip(List.of(text), Optional.empty(), ItemStack.EMPTY));
     }
 
-    public record Tooltip(List<Component> tooltipLines, Optional<TooltipComponent> visualTooltipComponent) {
+    public record Tooltip(
+        List<Component> tooltipLines,
+        Optional<TooltipComponent> visualTooltipComponent,
+        ItemStack stack
+    ) {
+        public Tooltip(List<Component> tooltipLines, Optional<TooltipComponent> visualTooltipComponent) {
+            this(tooltipLines, visualTooltipComponent, ItemStack.EMPTY);
+        }
     }
 
     public void enableScissor(int minX, int minY, int maxX, int maxY) {
@@ -106,18 +114,31 @@ public record MDRenderContext(
         this.graphics().pose().pushMatrix();
         this.graphics().pose().translate(-this.leftPos(), -this.topPos());
         try {
+            int mouseX = Math.round(this.mouseX()) + this.leftPos();
+            int mouseY = Math.round(this.mouseY()) + this.topPos();
             for (MDRenderContext.Tooltip tooltip : this.tooltips()) {
-                List<ClientTooltipComponent> list = new ArrayList<>();
-                tooltip.tooltipLines().forEach(component -> list.add(ClientTooltipComponent.create(component.getVisualOrderText())));
-                tooltip.visualTooltipComponent().ifPresent(component -> list.add(ClientTooltipComponent.create(component)));
+                ItemStack stack = tooltip.stack();
+                List<ClientTooltipComponent> list = ClientHooks.gatherTooltipComponents(
+                    stack,
+                    tooltip.tooltipLines(),
+                    tooltip.visualTooltipComponent(),
+                    mouseX,
+                    this.screenWidth(),
+                    this.screenHeight(),
+                    this.minecraft().font
+                );
+                if (list.isEmpty()) {
+                    continue;
+                }
                 this.graphics().tooltip(
                     this.minecraft().font,
                     list,
-                    Math.round(this.mouseX()) + this.leftPos(),
-                    Math.round(this.mouseY()) + this.topPos(),
+                    mouseX,
+                    mouseY,
                     DefaultTooltipPositioner.INSTANCE,
-                    null,
-                    1
+                    stack.get(DataComponents.TOOLTIP_STYLE),
+                    1,
+                    stack
                 );
             }
         } finally {

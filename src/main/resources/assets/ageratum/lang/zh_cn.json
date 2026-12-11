@@ -6,6 +6,8 @@
   "ageratum.configuration.bread_crumbs_has_label.tooltip": "面包屑是否记录从侧边栏标签的跳转",
   "ageratum.configuration.enable_preview": "启用预览模式",
   "ageratum.configuration.enable_preview.tooltip": "是否启用预览模式（启用该模式后，可以实时查看指定路径下文档的更改情况）",
+  "ageratum.configuration.item_binding_hold_duration_ms": "物品绑定长按时长（毫秒）",
+  "ageratum.configuration.item_binding_hold_duration_ms.tooltip": "W键物品绑定的保持时间（毫秒），默认值为750毫秒。",
   "ageratum.configuration.preview_path": "预览路径",
   "ageratum.configuration.preview_path.tooltip": "用于设置预览模式的路径",
   "ageratum.configuration.scale": "界面缩放",
