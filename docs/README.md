@@ -3,8 +3,8 @@
 <div align="center">
 
 [![License](https://img.shields.io/badge/License-LGPL%20v3-blue.svg)](../LICENSE)
-[![Minecraft](https://img.shields.io/badge/Minecraft-26.4-green.svg)](https://www.minecraft.net)
-[![NeoForge](https://img.shields.io/badge/NeoForge-26.4.0.0--beta-orange.svg)](https://neoforged.net)
+[![Minecraft](https://img.shields.io/badge/Minecraft-26.4.1-green.svg)](https://www.minecraft.net)
+[![NeoForge](https://img.shields.io/badge/NeoForge-26.4.1.3--beta-orange.svg)](https://neoforged.net)
 
 </div>
 
@@ -49,8 +49,8 @@
 ## 版本信息 | Version Info
 
 - **Mod Version**: 0.0.1
-- **Minecraft**: 26.4
-- **NeoForge**: 26.4.0.0-beta+
+- **Minecraft**: 26.4.1
+- **NeoForge**: 26.4.1.3-beta+
 - **Java**: 25+
 - **作者 / Author**: Gugle
 
