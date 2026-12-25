@@ -3,7 +3,7 @@ minecraft = "26.2"
 neoForge = "26.2.0.93"
 modDevGradle = "2.0.147"
 lombok = "9.2.0"
-anvillib = "2.0.1+snapshot.762"
+anvillib = "2.0.1+snapshot.767"
 jhighlight = "1.1.1"
 jsoup = "1.18.3"
 
