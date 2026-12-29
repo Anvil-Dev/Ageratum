@@ -2,6 +2,8 @@ package dev.anvilcraft.resource.ageratum.test;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.logging.LogUtils;
+import dev.anvilcraft.lib.v2.font.AnvilLibFont;
+import dev.anvilcraft.lib.v2.font.sdf.SdfTextMetrics;
 import dev.anvilcraft.resource.ageratum.client.AgeratumClient;
 import dev.anvilcraft.resource.ageratum.client.feat.markdown.MarkdownParser;
 import dev.anvilcraft.resource.ageratum.client.gui.GuideScreen;
@@ -17,6 +19,8 @@ import dev.anvilcraft.resource.ageratum.client.gui.GuideScale;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.FormattedText;
+import net.minecraft.util.FormattedCharSequence;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
@@ -29,6 +33,7 @@ import java.util.concurrent.CompletableFuture;
 
 /** Hidden real-client rendering, input and reload checks; isolated from normal client saves/configs. */
 final class LayoutClientTest {
+    private static final String LINK_PREFIX = "Close and reopen this page to reset both sliders to zero. Select ";
     private boolean ready;
     private int stage;
     private long next;
@@ -170,6 +175,13 @@ final class LayoutClientTest {
                 case 21 -> {
                     if (this.screen.opaqueZoomFrames < 2) return;
                     this.capture("book-dark-zoom");
+                    AgeratumClient.CONFIG.darkMode = false;
+                    mc.gui.setScreen(new TestScreen("---\nlayout: ageratum:fullscreen\n---\n"
+                        + LINK_PREFIX + "[Examples](index) to go back.\n\n"
+                        + "A[V](index) and T[o](index) with **bold** [Examples](index)."));
+                }
+                case 22 -> {
+                    this.capture("link-alignment");
                     LogUtils.getLogger().info("AGERATUM_LAYOUT_CLIENT_TEST PASS rendering, variants, panels, scrolling, scaled input, reload, Font metrics/styles/hit testing, continuous zoom 0.5-4.0, Ctrl wheel 2/10 point zoom, overlay capture, persisted theme buttons and navigation, namespace zoom persistence, Ctrl zero reset and outside dismissal, directory left/right, live side switching and navigation input");
                     this.stage = 99; mc.stop(); return;
                 }
@@ -258,24 +270,51 @@ final class LayoutClientTest {
 
     private void verifyFont() {
         var font = GuideFont.get();
+        var metrics = new SdfTextMetrics(AnvilLibFont.getSelectFont(), font.lineHeight);
         var text = fontFixture();
         var lines = font.split(text, 64);
         check(lines.size() > 1, "SDF wraps Chinese and long words");
         boolean[] foundLink = {false};
         for (var line : lines) {
             check(font.width(line) <= 64, "SDF wrapping matches rendered advances");
-            double[] x = {0};
+            List<FormattedText> prefix = new java.util.ArrayList<>();
+            float[] x = {0};
             line.accept((index, style, cp) -> {
-                int width = font.width(net.minecraft.network.chat.FormattedText.of(Character.toString(cp), style));
-                Style hit = font.styleAt(line, x[0] + width * 0.5);
-                check(hit != null && java.util.Objects.equals(hit.getClickEvent(), style.getClickEvent()), "SDF glyph hit target: cp=" + cp + ", x=" + x[0] + ", width=" + width + ", lineWidth=" + font.width(line) + ", hit=" + hit);
+                prefix.add(FormattedText.of(Character.toString(cp), style));
+                float end = metrics.width(FormattedText.composite(prefix));
+                Style hit = font.styleAt(line, (x[0] + end) / 2);
+                check(hit != null && java.util.Objects.equals(hit.getClickEvent(), style.getClickEvent()),
+                    "SDF glyph hit target: cp=" + cp + ", x=" + x[0] + ", end=" + end + ", hit=" + hit);
                 if (style.getClickEvent() != null) {
                     foundLink[0] = true; check(style.isBold() && style.getColor().getValue() == 0xABCDEF, "SDF wrapping preserves styles");
                 }
-                x[0] += width; return true;
+                x[0] = end;
+                return true;
             });
         }
         check(foundLink[0], "SDF link retained");
+        verifyLinkBounds(font, metrics, LINK_PREFIX, "Examples", " to go back.");
+        verifyLinkBounds(font, metrics, "A", "V", "A");
+        verifyLinkBounds(font, metrics, "T", "o", "day");
+    }
+
+    private static void verifyLinkBounds(GuideFont font, SdfTextMetrics metrics, String prefix, String link, String suffix) {
+        Style linked = Style.EMPTY.withColor(0x55CCFF).withUnderlined(true)
+            .withClickEvent(new ClickEvent.OpenUrl(java.net.URI.create("index")));
+        Component text = Component.literal(prefix).append(Component.literal(link).setStyle(linked)).append(suffix);
+        int width = (int) Math.ceil(metrics.width(text));
+        check(font.width(text) == width, "line width matches rendered advances");
+        var lines = font.split(text, width);
+        check(lines.size() == 1, "line fits at its measured width");
+        FormattedCharSequence line = lines.getFirst();
+        var atlas = metrics.atlas(Style.EMPTY);
+        float scale = metrics.scale(atlas);
+        float start = (atlas.textAdvance(prefix + link.charAt(0)) - atlas.advance(link.charAt(0))) * scale;
+        float end = (atlas.textAdvance(prefix + link + suffix.charAt(0)) - atlas.advance(suffix.charAt(0))) * scale;
+        check(!font.styleAt(line, start - 0.01).isUnderlined() && font.styleAt(line, start + 0.01).isUnderlined(),
+            "link starts at its rendered origin for " + prefix + link);
+        check(font.styleAt(line, end - 0.01).isUnderlined() && !font.styleAt(line, end + 0.01).isUnderlined(),
+            "link ends at the following glyph for " + link + suffix);
     }
 
     private void open(String layout, boolean dark) {

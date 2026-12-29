@@ -2,6 +2,7 @@ package dev.anvilcraft.resource.ageratum.client.gui;
 
 import dev.anvilcraft.lib.v2.font.AnvilLibFont;
 import dev.anvilcraft.lib.v2.font.sdf.SdfGlyphAtlas;
+import dev.anvilcraft.lib.v2.font.sdf.SdfTextMetrics;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.StringSplitter;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -11,26 +12,28 @@ import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.Style;
 import net.minecraft.util.FormattedCharSink;
 import net.minecraft.util.FormattedCharSequence;
+import org.jspecify.annotations.Nullable;
 
 import java.awt.Font;
 import java.util.List;
-import javax.annotation.Nullable;
 
-/**
- * Uses AnvilLib's selected SDF font for both rendering and metrics. The vanilla line breaker
- * preserves Markdown styles, bidi ordering and click events using the SDF glyph advances.
- * ALFont.split in the pinned Font module flattens these styles, so it cannot be used here.
- */
+/** Uses the selected AnvilLib font's fractional advances and pair kerning throughout the guide. */
 public final class GuideFont {
     private static GuideFont current;
     private final Font font;
-    private final SdfGlyphAtlas[] atlases = new SdfGlyphAtlas[4];
-    private final StringSplitter splitter = new StringSplitter(this::advance);
+    private final SdfTextMetrics metrics;
+    private final StringSplitter splitter;
     public final int lineHeight;
 
     private GuideFont(Font font, int lineHeight) {
         this.font = font;
         this.lineHeight = lineHeight;
+        this.metrics = new SdfTextMetrics(font, lineHeight);
+        this.splitter = new StringSplitter((cp, style) -> {
+            if (cp == '\n' || cp == '\r') return 0;
+            SdfGlyphAtlas atlas = this.metrics.atlas(style);
+            return atlas.advance(cp) * this.metrics.scale(atlas);
+        });
     }
 
     public static GuideFont get() {
@@ -40,41 +43,29 @@ public final class GuideFont {
         return current;
     }
 
+    /** Compatibility for callers requiring a vanilla splitter. Its per-codepoint API cannot express kerning. */
     public StringSplitter getSplitter() { return this.splitter; }
 
-    private float advance(int codePoint, Style style) {
-        if (codePoint == '\n' || codePoint == '\r') return 0;
-        int mask = (style.isBold() ? Font.BOLD : 0) | (style.isItalic() ? Font.ITALIC : 0);
-        SdfGlyphAtlas atlas = this.atlases[mask];
-        if (atlas == null) this.atlases[mask] = atlas = SdfGlyphAtlas.getOrCreate(mask == 0 ? this.font : this.font.deriveFont(mask)).join();
-        float scale = this.lineHeight / (float) atlas.awtHeight();
-        // Layout needs font metrics, not a rasterized glyph. Keep line breaks and
-        // hit positions stable while AnvilLib generates visible glyphs in the background.
-        return Math.max(1, Math.round(atlas.measureCodepoint(codePoint) * scale));
-    }
-
-    public int width(String text) { return (int) Math.ceil(this.splitter.stringWidth(text)); }
-    public int width(FormattedText text) { return (int) Math.ceil(this.splitter.stringWidth(text)); }
-    public int width(FormattedCharSequence text) { return (int) Math.ceil(this.splitter.stringWidth(text)); }
+    public int width(String text) { return this.width(FormattedText.of(text)); }
+    public int width(FormattedText text) { return (int) Math.ceil(this.metrics.width(text)); }
+    public int width(FormattedCharSequence text) { return (int) Math.ceil(this.metrics.width(text)); }
 
     public String plainSubstrByWidth(String text, int width) {
-        // Titles may contain legacy § codes; count only visible glyphs, as width() does.
-        return this.splitter.headByWidth(FormattedText.of(text), Math.max(0, width), Style.EMPTY).getString(Component.STRING_SIZE_LIMIT);
+        // Titles may contain legacy § codes. Count only visible glyphs, as width() does.
+        return this.metrics.headByWidth(FormattedText.of(text), Math.max(0, width)).getString(Component.STRING_SIZE_LIMIT);
     }
 
     public List<FormattedCharSequence> split(FormattedText text, int width) {
-        return Language.getInstance().getVisualOrder(this.splitter.splitLines(text, Math.max(1, width), Style.EMPTY));
+        return Language.getInstance().getVisualOrder(this.metrics.split(text, Math.max(1, width)));
     }
 
-    @Nullable
-    public Style styleAt(FormattedCharSequence text, double x) {
+    public @Nullable Style styleAt(FormattedCharSequence text, double x) {
         if (x < 0 || !Double.isFinite(x)) return null;
-        double[] remaining = {x};
         Style[] found = {null};
-        text.accept((index, style, codePoint) -> {
-            remaining[0] -= this.advance(codePoint, style);
-            if (remaining[0] < 0) { found[0] = style; return false; }
-            return true;
+        this.visitRuns(text, (style, start, end) -> {
+            if (x >= end) return true;
+            found[0] = style;
+            return false;
         });
         return found[0];
     }
@@ -92,60 +83,78 @@ public final class GuideFont {
     public void draw(GuiGraphicsExtractor graphics, FormattedCharSequence text, int x, int y, int color, boolean shadow) {
         var pose = graphics.pose();
         pose.pushMatrix();
-        pose.translate(x, y);
-        boolean[] hasUnderline = {false};
-        FormattedCharSequence glyphs = sink -> text.accept((index, style, cp) -> {
-            if (style.isUnderlined()) {
-                hasUnderline[0] = true;
-                style = style.withUnderlined(false);
-            }
-            return sink.accept(index, style, cp);
-        });
-        graphics.anvillib$text(this.font, glyphs, 0, 0, color, shadow);
-        if (hasUnderline[0]) {
-            // AnvilLib 2.0.0 puts its underline inside CJK glyphs. Use the bottom of the line box.
+        try {
+            pose.translate(x, y);
+            boolean[] hasUnderline = {false};
+            FormattedCharSequence glyphs = sink -> text.accept((index, style, cp) -> {
+                if (style.isUnderlined()) {
+                    hasUnderline[0] = true;
+                    style = style.withUnderlined(false);
+                }
+                return sink.accept(index, style, cp);
+            });
+            graphics.anvillib$text(this.font, glyphs, 0, 0, color, shadow);
+            if (!hasUnderline[0]) return;
+
+            // Keep the underline below CJK glyphs. Transform a unit quad so both ends retain subpixel precision.
             double pixelsPerUnit = Math.hypot(pose.m10(), pose.m11()) * Minecraft.getInstance().getWindow().getGuiScale();
-            if (pixelsPerUnit > 0) {
-                pose.translate(0, this.lineHeight);
-                pose.scale(1, Math.max(0.5f, (float) (1 / pixelsPerUnit)));
-                var runs = new UnderlineRuns(graphics, color);
-                text.accept(runs);
-                runs.flush();
-            }
+            if (pixelsPerUnit <= 0) return;
+            pose.translate(0, this.lineHeight);
+            pose.scale(1, Math.max(0.5f, (float) (1 / pixelsPerUnit)));
+            this.visitRuns(text, (style, start, end) -> {
+                if (style.isUnderlined() && end > start) {
+                    int tint = style.getColor() == null ? color : (color & 0xFF000000) | style.getColor().getValue();
+                    pose.pushMatrix();
+                    pose.translate(start, 0);
+                    pose.scale(end - start, 1);
+                    graphics.fill(0, 0, 1, 1, tint);
+                    pose.popMatrix();
+                }
+                return true;
+            });
+        } finally {
+            pose.popMatrix();
         }
-        pose.popMatrix();
     }
 
-    /** Use the same visual order and advances as wrapping and link hit testing. */
-    private final class UnderlineRuns implements FormattedCharSink {
-        private final GuiGraphicsExtractor graphics;
-        private final int baseColor;
-        private int x;
-        private int start;
-        private int color;
+    @FunctionalInterface
+    private interface RunVisitor {
+        boolean visit(Style style, float start, float end);
+    }
 
-        private UnderlineRuns(GuiGraphicsExtractor graphics, int baseColor) {
-            this.graphics = graphics;
-            this.baseColor = baseColor;
-        }
+    /** Walk contiguous styles in visual order, sharing exact boundaries between underline and hit testing. */
+    private void visitRuns(FormattedCharSequence text, RunVisitor visitor) {
+        class Runs implements FormattedCharSink {
+            private final StringBuilder run = new StringBuilder();
+            private Style style = Style.EMPTY;
+            private float start;
 
-        @Override
-        public boolean accept(int index, Style style, int codePoint) {
-            int nextColor = 0;
-            if (style.isUnderlined()) {
-                nextColor = style.getColor() == null ? this.baseColor : 0xFF000000 | style.getColor().getValue();
+            @Override
+            public boolean accept(int index, Style style, int cp) {
+                if (!this.style.equals(style)) {
+                    if (!this.run.isEmpty() && !this.flush(style, cp)) return false;
+                    this.style = style;
+                }
+                this.run.appendCodePoint(cp);
+                return true;
             }
-            if (nextColor != this.color) {
-                this.flush();
-                this.start = this.x;
-                this.color = nextColor;
-            }
-            this.x += (int) GuideFont.this.advance(codePoint, style);
-            return true;
-        }
 
-        private void flush() {
-            if (this.color != 0 && this.x > this.start) this.graphics.fill(this.start, 0, this.x, 1, this.color);
+            boolean flush(Style nextStyle, int next) {
+                SdfGlyphAtlas atlas = metrics.atlas(this.style);
+                // The renderer adds kerning across color and decoration changes. Include the next
+                // glyph in the measurement, then subtract only its advance to retain the pair adjustment.
+                boolean sameFont = next >= 0 && atlas == metrics.atlas(nextStyle);
+                if (sameFont) this.run.appendCodePoint(next);
+                float advance = atlas.textAdvance(this.run.toString());
+                if (sameFont) advance -= atlas.advance(next);
+                float end = this.start + advance * metrics.scale(atlas);
+                boolean more = visitor.visit(this.style, this.start, end);
+                this.start = end;
+                this.run.setLength(0);
+                return more;
+            }
         }
+        Runs runs = new Runs();
+        if (text.accept(runs) && !runs.run.isEmpty()) runs.flush(Style.EMPTY, -1);
     }
 }
