@@ -2,7 +2,7 @@
 
 # Ageratum | [藿香](./README.md)
 
-<img src=".idea/icon.png" style="width: 128px; height: 128px" alt="Ageratum Logo">
+<img src="docs/icon.png" style="width: 128px; height: 128px" alt="Ageratum Logo">
 
 ![](https://cdn.jsdelivr.net/npm/@intergrav/devins-badges@3/assets/cozy/built-with/java21_vector.svg)
 ![](https://cdn.jsdelivr.net/npm/@intergrav/devins-badges@3/assets/cozy/supported/neoforge_vector.svg)
