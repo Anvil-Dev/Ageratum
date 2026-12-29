@@ -37,7 +37,7 @@ public final class GuideDocumentCache {
 
     private static final String GUIDE_ROOT = AgeratumConstants.Guide.ROOT_FOLDER;
 
-    private static volatile Map<Identifier, MDDocument> PARSED_DOCUMENT_CACHE = Map.of();
+    private static volatile Map<Identifier, CachedDocument> PARSED_DOCUMENT_CACHE = Map.of();
     private static volatile Map<NavigationTreeKey, NavigationTree> NAVIGATION_TREE_CACHE = Map.of();
     private static volatile Map<Identifier, List<ItemDocumentBinding>> ITEM_DOCUMENT_CACHE = Map.of();
 
@@ -76,13 +76,13 @@ public final class GuideDocumentCache {
                 ITEM_DOCUMENT_CACHE = Map.copyOf(freezeItemDocuments(itemDocuments));
 
                 // Pass 2: full parse with item cache available
-                Map<Identifier, MDDocument> prepared = new HashMap<>();
+                Map<Identifier, CachedDocument> prepared = new HashMap<>();
                 Map<NavigationTreeKey, MutableDirectoryNode> treeRoots = new HashMap<>();
                 for (Map.Entry<Identifier, FrontMatter> entry : sources.entrySet()) {
                     Identifier location = entry.getKey();
                     try {
                         MDDocument document = parser.parseBody(location, entry.getValue());
-                        prepared.put(location, document);
+                        prepared.put(location, new CachedDocument(document, entry.getValue()));
                         registerNavigationNode(treeRoots, location, document);
                     } catch (RuntimeException exception) {
                         LOGGER.warn("Skip invalid guide during preload: {}", location, exception);
@@ -167,7 +167,13 @@ public final class GuideDocumentCache {
     }
 
     public static Optional<MDDocument> getParsedDocument(Identifier location) {
-        return Optional.ofNullable(PARSED_DOCUMENT_CACHE.get(location));
+        return Optional.ofNullable(PARSED_DOCUMENT_CACHE.get(location)).map(CachedDocument::document);
+    }
+
+    /** Opaque revision, comparable by equality across cache reloads of the same source. */
+    public static Optional<Object> getSourceRevision(Identifier location, MDDocument document) {
+        CachedDocument cached = PARSED_DOCUMENT_CACHE.get(location);
+        return cached != null && cached.document() == document ? Optional.of(cached.source()) : Optional.empty();
     }
 
     public static Optional<NavigationTree> getNavigationTree(String namespace, String languageCode) {
@@ -230,10 +236,12 @@ public final class GuideDocumentCache {
     }
 
     private record PreparedGuideData(
-        Map<Identifier, MDDocument> documents,
+        Map<Identifier, CachedDocument> documents,
         Map<NavigationTreeKey, NavigationTree> navigationTrees,
         Map<Identifier, List<ItemDocumentBinding>> itemDocuments
     ) {}
+
+    private record CachedDocument(MDDocument document, FrontMatter source) {}
 
     private record ItemDocumentBinding(Identifier location, GuideItemBinding binding) {}
     private record NavigationTreeKey(String namespace, String languageCode) {}

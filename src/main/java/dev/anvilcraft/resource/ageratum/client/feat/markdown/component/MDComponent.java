@@ -14,12 +14,12 @@ import net.minecraft.util.FormattedCharSink;
 import net.minecraft.world.item.ItemStack;
 import org.apache.commons.lang3.function.TriFunction;
 import org.apache.commons.lang3.mutable.MutableObject;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.function.BiFunction;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import javax.annotation.Nullable;
 
 /**
  * Markdown 渲染组件基类。
@@ -69,6 +69,25 @@ public abstract class MDComponent {
      */
     protected FormattedText getEffectiveText() {
         return this.effectiveText != null ? this.effectiveText : this.text;
+    }
+
+    /**
+     * Creates the runtime instance for one top-level occurrence in an open guide.
+     * Returning null keeps the existing Markdown callbacks. The factory runs on
+     * the client thread after the viewport is sized and before the first measurement.
+     * Do not store the host or its instance on this cached document element.
+     */
+    public @Nullable MDInteractiveComponent createInteractiveComponent(MDComponentHost host) {
+        return null;
+    }
+
+    /**
+     * An optional value compared by equality after a resource reload of unchanged Markdown.
+     * Override it when the interactive configuration also depends on external resources.
+     * A different value causes the page to mount fresh instances.
+     */
+    public @Nullable Object interactiveContentRevision() {
+        return null;
     }
 
     /**

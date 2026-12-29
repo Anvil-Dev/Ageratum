@@ -4,6 +4,7 @@ import dev.anvilcraft.resource.ageratum.client.feat.markdown.MDExtensionComponen
 import dev.anvilcraft.resource.ageratum.client.feat.markdown.component.extend.MDBlockComponent;
 import dev.anvilcraft.resource.ageratum.client.feat.markdown.component.extend.MDDirectoryComponent;
 import dev.anvilcraft.resource.ageratum.client.feat.markdown.component.extend.MDEntityComponent;
+import dev.anvilcraft.resource.ageratum.client.feat.markdown.component.extend.MDInteractiveDemoComponent;
 import dev.anvilcraft.resource.ageratum.client.feat.markdown.component.extend.MDItemComponent;
 import dev.anvilcraft.resource.ageratum.client.feat.markdown.component.extend.MDLatexComponent;
 import dev.anvilcraft.resource.ageratum.client.feat.markdown.component.extend.MDNBTStructureComponent;
@@ -140,6 +141,9 @@ public final class BuiltinExtensionComponents {
             () -> MDRowComponent::parse
         );
 
+
+    public static final DeferredHolder<MDExtensionComponentFactory, MDExtensionComponentFactory> INTERACTIVE_DEMO =
+        AgeratumRegistries.EXTENSION_COMPONENT_FACTORIES.register("interactive_demo", () -> MDInteractiveDemoComponent::parse);
 
     private BuiltinExtensionComponents() {
     }

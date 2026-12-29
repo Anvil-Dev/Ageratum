@@ -5,12 +5,17 @@ import com.mojang.logging.LogUtils;
 import dev.anvilcraft.lib.v2.font.AnvilLibFont;
 import dev.anvilcraft.lib.v2.font.sdf.SdfTextMetrics;
 import dev.anvilcraft.resource.ageratum.client.AgeratumClient;
+import dev.anvilcraft.resource.ageratum.client.feat.markdown.GuideDocumentCache;
+import dev.anvilcraft.resource.ageratum.client.feat.markdown.MDDocument;
 import dev.anvilcraft.resource.ageratum.client.feat.markdown.MarkdownParser;
+import dev.anvilcraft.resource.ageratum.client.feat.markdown.component.MDComponent;
+import dev.anvilcraft.resource.ageratum.client.feat.markdown.component.extend.MDInteractiveDemoComponent;
 import dev.anvilcraft.resource.ageratum.client.gui.GuideScreen;
 import dev.anvilcraft.resource.ageratum.client.layout.LayoutGeometry;
 import dev.anvilcraft.resource.ageratum.client.layout.DirectorySide;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.resources.Identifier;
@@ -39,6 +44,7 @@ final class LayoutClientTest {
     private long next;
     private final long started = System.currentTimeMillis();
     private TestScreen screen;
+    private DemoScreen demo;
     private CompletableFuture<Void> reload;
     private float scrollBeforeSideChange;
 
@@ -74,7 +80,15 @@ final class LayoutClientTest {
         if (this.stage == 0 || this.stage == 99 || mc.gui.overlay() != null || System.currentTimeMillis() < this.next) return;
         try {
             switch (this.stage) {
-                case 1 -> { this.screen.verifyZoomControl(); this.screen.verifyScrollbar(); this.screen.verifyText(); this.verifyFont(); this.capture("book-light"); this.open("ageratum:light", true); }
+                case 1 -> {
+                    this.screen.verifyZoomControl();
+                    this.screen.verifyScrollbar();
+                    this.screen.verifyText();
+                    this.verifyFont();
+                    this.capture("book-light");
+                    InteractiveComponentClientTest.verify(mc);
+                    this.open("ageratum:light", true);
+                }
                 case 2 -> {
                     check(this.screen.getLayout().id().getPath().equals("dark"), "dark variant selected");
                     this.capture("book-dark"); this.open("ageratum:fullscreen", false);
@@ -107,6 +121,8 @@ final class LayoutClientTest {
                     this.reload.join();
                     check(this.screen.getLayout().id().getPath().equals("fullscreen_dark"), "theme survives reload");
                     this.capture("fullscreen-reloaded");
+                    // Use the longer generated document for the remaining zoom and scrollbar checks.
+                    this.open("ageratum:fullscreen", true);
                     AgeratumClient.CONFIG.scale = 0.5;
                 }
                 case 7 -> { this.verifyZoom(0.5); this.capture("zoom-0.5"); AgeratumClient.CONFIG.scale = 0.75; }
@@ -175,14 +191,25 @@ final class LayoutClientTest {
                 case 21 -> {
                     if (this.screen.opaqueZoomFrames < 2) return;
                     this.capture("book-dark-zoom");
+                    Identifier demo = Identifier.parse("ageratum:ageratum/zh_cn/examples/interactive.md");
+                    this.demo = new DemoScreen(demo, GuideDocumentCache.getParsedDocument(demo).orElseThrow());
+                    mc.gui.setScreen(this.demo);
+                    this.demo.focusSlider();
+                    this.reload = mc.reloadResourcePacks();
+                }
+                case 22 -> {
+                    if (!this.reload.isDone()) return;
+                    this.reload.join();
+                    this.demo.verifySliderFocus();
+                    this.capture("interactive-demo");
                     AgeratumClient.CONFIG.darkMode = false;
                     mc.gui.setScreen(new TestScreen("---\nlayout: ageratum:fullscreen\n---\n"
                         + LINK_PREFIX + "[Examples](index) to go back.\n\n"
                         + "A[V](index) and T[o](index) with **bold** [Examples](index)."));
                 }
-                case 22 -> {
+                case 23 -> {
                     this.capture("link-alignment");
-                    LogUtils.getLogger().info("AGERATUM_LAYOUT_CLIENT_TEST PASS rendering, variants, panels, scrolling, scaled input, reload, Font metrics/styles/hit testing, continuous zoom 0.5-4.0, Ctrl wheel 2/10 point zoom, overlay capture, persisted theme buttons and navigation, namespace zoom persistence, Ctrl zero reset and outside dismissal, directory left/right, live side switching and navigation input");
+                    LogUtils.getLogger().info("AGERATUM_LAYOUT_CLIENT_TEST PASS rendering, variants, panels, scrolling, scaled input, reload, Font metrics/styles/hit testing, continuous zoom 0.5-4.0, Ctrl wheel 2/10 point zoom, overlay capture, persisted theme buttons and navigation, namespace zoom persistence, Ctrl zero reset and outside dismissal, directory left/right, live side switching, navigation input and interactive Markdown components");
                     this.stage = 99; mc.stop(); return;
                 }
             }
@@ -324,7 +351,8 @@ final class LayoutClientTest {
             + "```java {2}\n// A long comment for wrapping\npublic class Demo { int value = 42; }\n```\n\n"
             + "中文字体测试：**粗体文字**、*斜体文字*、[链接](guide.md)。\n\n"
             + "| Header | Value |\n| --- | --- |\n| Theme | Ready |\n\n- A list item\n\n> A quote\n\n"
-            + "Body text for scrolling.\n\n".repeat(70);
+            // The fixture must overflow even at half zoom on a high-DPI window.
+            + "Body text for scrolling.\n\n".repeat(240);
         this.screen = new TestScreen(markdown);
         Minecraft.getInstance().gui.setScreen(this.screen);
     }
@@ -336,6 +364,33 @@ final class LayoutClientTest {
     private static void check(boolean value, String message) { if (!value) throw new AssertionError(message); }
     private void fail(Throwable failure) {
         this.stage = 99; LogUtils.getLogger().error("AGERATUM_LAYOUT_CLIENT_TEST FAILED", failure); Minecraft.getInstance().stop();
+    }
+
+    private static final class DemoScreen extends GuideScreen {
+        DemoScreen(Identifier location, MDDocument document) {
+            super(location, document, List.of(), false);
+        }
+
+        void focusSlider() {
+            int top = 0;
+            for (MDComponent component : this.parsedComponents) {
+                if (component instanceof MDInteractiveDemoComponent) {
+                    double x = (this.leftPos + this.getContentStartX() + 96) / this.scale;
+                    double y = (this.topPos + this.getContentStartY() + top + 26) / this.scale;
+                    MouseButtonEvent click = new MouseButtonEvent(x, y, new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0));
+                    check(this.mouseClicked(click, false) && this.mouseReleased(click), "handbook slider is interactive");
+                    return;
+                }
+                top += component.getHeight(this.minecraft, this.getContentWidth(), Integer.MAX_VALUE)
+                    + this.layout.integer("content.rows_margin", CONTENT_ROWS_MARGIN);
+            }
+            throw new AssertionError("missing handbook slider");
+        }
+
+        void verifySliderFocus() {
+            KeyEvent event = new KeyEvent(InputConstants.KEY_RIGHT, InputConstants.KEYCODE_RIGHT, 0, false);
+            check(this.keyPressed(event), "handbook slider keeps focus after a resource reload of unchanged Markdown");
+        }
     }
 
     private static final class TestScreen extends GuideScreen {
@@ -489,6 +544,7 @@ final class LayoutClientTest {
             } finally {
                 this.parsedComponents.clear();
                 this.parsedComponents.addAll(original);
+                this.init();
             }
         }
 

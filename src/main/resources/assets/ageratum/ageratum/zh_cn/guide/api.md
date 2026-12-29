@@ -75,8 +75,20 @@ public interface MDExtensionComponentFactory {
 
 扩展组件上下文。
 
-- `String renderedContent()` - 已渲染的内容
+- `List<MDComponent> renderedContent()` - 已解析的子元素
 - `Map<String, String> params()` - 标签属性
+
+### 交互式 Markdown 组件
+
+通过现有扩展注册机制注册标签，在 `MDComponent` 中覆写 `createInteractiveComponent(MDComponentHost)`。页面会为顶层标签的每一次出现创建独立的 `MDInteractiveComponent`。返回 `null` 会继续使用原有回调。交互状态由实例持有，滚动、调整窗口、缩放和切换字体或主题时都会保留。实例在 `removed()` 中释放资源。
+
+`getHeight` 接收实际可用宽度和视口高度。如果组件高度改变，调用 `invalidateLayout()` 请求重新测量。超出视口的部分会裁剪，仍可滚动查看。在 `extractRenderState` 回调中可以通过宿主读取 `MDRenderContext`。
+
+鼠标位置和拖动增量使用组件局部坐标。需要 Minecraft GUI 坐标时，使用 `toScreen` 转换。消费按下事件后，松开时即使指针在视口之外，实例也会收到对应按键的释放事件。提前取消时，处理 `mouseCaptureLost()`。调用 `requestFocus()` 和 `clearFocus()` 可以管理按键、字符和输入法预编辑的接收方。
+
+若配置还依赖外部资源，可在 `interactiveContentRevision()` 中返回能按值比较的版本标识。资源重载时，即使 Markdown 未变，只要该标识变化，页面就会重新挂载。
+
+[交互滑块](../examples/interactive) 展示了实际用法。首版交互实例仅在顶层块中挂载，`<row>` 等容器仍按原有方式调用子组件。
 
 ## 导航
 
