@@ -5,6 +5,7 @@ import dev.anvilcraft.resource.ageratum.client.feat.markdown.component.extend.MD
 import net.minecraft.client.Minecraft;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -46,6 +47,27 @@ class GuideScrollGestureTest {
         assertTrue(gesture.begin(-1, 100, delta -> true));
         gesture.reset();
         assertFalse(gesture.continueScroll(-1, 200));
+    }
+
+    @Test
+    void horizontalGestureKeepsItsRecipientAndForwardsBothAxes() {
+        var gesture = new GuideScrollGesture();
+        var events = new ArrayList<GuideScrollGesture.ScrollInput>();
+        var start = new GuideScrollGesture.ScrollInput(20, 40, 0.25, 0);
+        var next = new GuideScrollGesture.ScrollInput(30, 50, 0.5, -2);
+        assertTrue(gesture.begin(start, 0, events::add));
+        assertTrue(gesture.continueScroll(next, 100));
+        assertEquals(List.of(start, next), events);
+    }
+
+    @Test
+    void resetDuringFirstCallbackDoesNotRestoreTheOldRecipient() {
+        var gesture = new GuideScrollGesture();
+        assertTrue(gesture.begin(-1, 0, delta -> {
+            gesture.reset();
+            return true;
+        }));
+        assertFalse(gesture.continueScroll(-1, 100));
     }
 
     @Test
