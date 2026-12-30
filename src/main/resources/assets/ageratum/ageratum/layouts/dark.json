@@ -95,14 +95,6 @@
     "button_dark": {
       "location": "ageratum:gui/guide/dark/button_dark"
     },
-    "zoom_track": {
-      "tint": "#FF837D87",
-      "location": "ageratum:gui/guide/dark/scrollbar_thumb"
-    },
-    "zoom_thumb": {
-      "tint": "#FFE8E0D0",
-      "location": "ageratum:gui/guide/dark/scrollbar_thumb"
-    },
     "button_import": {
       "location": "ageratum:gui/guide/dark/button_import",
       "width": 16,
@@ -112,6 +104,11 @@
     }
   },
   "colors": {
+    "zoom_panel": "#333238",
+    "zoom_track": "#837D87",
+    "zoom_thumb": "#E8E0D0",
+    "zoom_reset": "#494654",
+    "zoom_reset_hover": "#575E7A",
     "link": "#8AD4FF",
     "broken_link": "#FF6E6E",
     "content_text": "#E8E0D0",

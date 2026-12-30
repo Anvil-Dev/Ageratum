@@ -2,6 +2,7 @@ package dev.anvilcraft.resource.ageratum.test;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.anvilcraft.resource.ageratum.client.feat.markdown.MDRenderContext;
+import dev.anvilcraft.resource.ageratum.client.feat.markdown.MarkdownParser;
 import dev.anvilcraft.resource.ageratum.client.feat.markdown.component.MDComponent;
 import dev.anvilcraft.resource.ageratum.client.feat.markdown.component.MDListComponent;
 import dev.anvilcraft.resource.ageratum.client.feat.markdown.component.extend.MDRowComponent;
@@ -18,6 +19,7 @@ import java.util.List;
 
 /** 检查列表首行对齐、实时按键绑定，以及实际配方的宽窄排版。 */
 final class ListRecipeClientScreen extends Screen {
+    private final MDListComponent bullets;
     private final ListProbe list;
     private final MDRowComponent recipes;
 
@@ -34,8 +36,10 @@ final class ListRecipeClientScreen extends Screen {
         } finally {
             key.setKey(original);
         }
+        this.bullets = (MDListComponent) new MarkdownParser().parse(Identifier.parse("ageratum:test"),
+            "- 一节\n  - 二节\n    - 三节\n- [ ] Pending\n- [x] Done").getFirst();
         this.list = new ListProbe(List.of(
-            MDListComponent.unordered(0, "圆点与首行对齐，长文本自动换行后仍然保持统一的正文左边缘，不再显示灰色背景。"),
+            MDListComponent.unordered(0, "菱形与首行对齐，长文本自动换行后仍然保持统一的正文左边缘，不再显示灰色背景。"),
             MDListComponent.unordered(1, "嵌套列表保留层级缩进。"),
             MDListComponent.ordered(0, 9, "编号在标记列内右对齐。"),
             MDListComponent.ordered(0, 10, "两位和三位编号都不会碰到正文，也不会挤压数字。"),
@@ -75,6 +79,7 @@ final class ListRecipeClientScreen extends Screen {
     public void extractRenderState(GuiGraphicsExtractor graphics) {
         graphics.fill(0, 0, this.width, this.height, 0xFFF6EDD5);
         this.draw(graphics, this.list, 20, 20, 190, 1.5f);
+        this.draw(graphics, this.bullets, 20, 250, 150, 3);
         this.draw(graphics, this.recipes, 340, 20, 440, 1);
         this.draw(graphics, this.recipes, 340, 180, 150, 1);
     }

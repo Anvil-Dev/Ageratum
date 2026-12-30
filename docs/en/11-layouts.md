@@ -78,9 +78,11 @@ Tree and bookmarks share `marquee`: `enabled=true`, `speed=30` logical px/s, `pa
 
 ### Scrollbar
 
-The **zoom slider** fades in horizontally across the top roll of the guide, or the top of the stone tablet in dark mode. It stays visible during a drag and fades out shortly after zooming stops. Ctrl+wheel adjusts the zoom by 2 percentage points per notch (10 with Shift), between 50% and 400%. Structure previews receive wheel input first. Click the track or drag the thumb to adjust the zoom. Default and Ctrl+0 (including keypad 0) clear the current namespace override in `config/ageratum/zoom.json` and restore the configured scale. With Ctrl released, clicking outside dismisses the slider early and consumes the click.
+The **zoom panel** stays in the upper-right corner of the screen, independent of guide zoom. Ctrl+wheel opens the panel and adjusts zoom by 2 percentage points per notch (10 with Shift), between 50% and 400%. Structure previews outside the panel receive wheel input first. Click − or + to adjust by 10 points, click the track, or drag the thumb. Reset and Ctrl+0 (including keypad 0) clear the current namespace override in `config/ageratum/zoom.json` and restore the configured scale. Reset is disabled at the configured scale.
 
-The track and thumb use `textures.zoom_track` and `textures.zoom_thumb`, both single 6×6 frames with 2-pixel nine-slice borders by default. The Default button uses `textures.button_empty` from the active theme. Its 32×32 texture contains two 32×16 frames stacked vertically, with the normal frame on top and the hover frame below. The guide centers the localized label over the selected frame.
+The panel stays visible while hovered or dragged and fades out after two seconds of inactivity with the pointer outside. With Ctrl released, clicking outside dismisses the panel early and consumes the click.
+
+The panel uses AnvilLib SDF shapes. `colors.zoom_panel` sets its background, `colors.zoom_track` sets the track color, and `colors.zoom_thumb` sets the thumb and filled portion of the track. `colors.zoom_reset` and `colors.zoom_reset_hover` set the Reset button’s normal and hover backgrounds. Legacy `textures.zoom_track.tint` and `textures.zoom_thumb.tint` values still override the corresponding colors.
 
 Scrollable document pages have an overlay scrollbar at the right edge in book and fullscreen layouts. Drag the thumb or press the track to seek immediately, then keep dragging. A hidden bar accepts the first press, including touch input delivered as primary-pointer events. Dragging remains captured outside the track until release. Body swipe gestures are not added.
 
