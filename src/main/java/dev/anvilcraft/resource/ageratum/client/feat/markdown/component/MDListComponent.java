@@ -1,9 +1,11 @@
 package dev.anvilcraft.resource.ageratum.client.feat.markdown.component;
 
-import dev.anvilcraft.resource.ageratum.client.gui.GuideFont;
+import dev.anvilcraft.lib.v2.rendering.sdf.SdfGraphics;
 import dev.anvilcraft.resource.ageratum.client.feat.markdown.MDRenderContext;
+import dev.anvilcraft.resource.ageratum.client.gui.GuideFont;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.Style;
 
@@ -102,29 +104,26 @@ public class MDListComponent extends MDBlockComponent<MDListComponent.ListItem> 
         }
         int centerX = right - this.markerWidth(cachedItem.level()) / 2;
         int centerY = y + GuideFont.get().lineHeight / 2;
-        if (item.kind() == ListKind.TASK) {
-            guiGraphics.outline(centerX - 3, centerY - 3, 7, 7, color);
-            if (item.checked()) {
-                guiGraphics.fill(centerX - 2, centerY, centerX, centerY + 1, color);
-                guiGraphics.fill(centerX - 1, centerY + 1, centerX + 1, centerY + 2, color);
-                guiGraphics.fill(centerX, centerY, centerX + 2, centerY + 1, color);
-                guiGraphics.fill(centerX + 1, centerY - 1, centerX + 3, centerY, color);
-            }
+        ScreenRectangle clip = guiGraphics.peekScissorStack();
+        if (clip != null && !clip.intersects(new ScreenRectangle(centerX - 3, centerY - 3, 7, 7).transformMaxBounds(guiGraphics.pose()))) {
             return;
         }
-        guiGraphics.pose().pushMatrix();
-        guiGraphics.pose().translate(centerX + 0.5f, centerY + 0.5f);
-        guiGraphics.pose().scale(0.5f);
-        for (int row = -3; row < 3; row++) {
-            int halfWidth = 3 - (row < 0 ? -row - 1 : row);
-            if (item.level() % 2 == 0 || halfWidth == 1) {
-                guiGraphics.fill(-halfWidth, row, halfWidth, row + 1, color);
-            } else {
-                guiGraphics.fill(-halfWidth, row, -halfWidth + 1, row + 1, color);
-                guiGraphics.fill(halfWidth - 1, row, halfWidth, row + 1, color);
+        float cx = centerX + 0.5f;
+        float cy = centerY + 0.5f;
+        SdfGraphics sdf = SdfGraphics.instance.reset().center(true).smooth(0.25f).color(color);
+        if (item.kind() == ListKind.TASK) {
+            sdf.box(cx, cy, 6.2f, 6.2f).round(1f).stroke(1.6f).draw(guiGraphics);
+            if (item.checked()) {
+                sdf.stroke(0f).round(0.5f);
+                sdf.segment(cx - 1.7f, cy, cx - 0.5f, cy + 1.2f).draw(guiGraphics);
+                sdf.segment(cx - 0.5f, cy + 1.2f, cx + 1.7f, cy - 1.3f).draw(guiGraphics);
             }
+        } else {
+            float stroke = item.level() % 2 == 0 ? 0f : 1f;
+            float side = 3f / (float) Math.sqrt(2) - stroke * 0.5f;
+            sdf.box(cx, cy, side, side).rotate(45f).stroke(stroke).draw(guiGraphics);
         }
-        guiGraphics.pose().popMatrix();
+        sdf.reset();
     }
 
     private int markerWidth(int level) {

@@ -1,5 +1,6 @@
 {
-  "ageratum.guide.zoom.default": "默认",
+  "ageratum.guide.zoom.title": "缩放",
+  "ageratum.guide.zoom.default": "恢复默认",
   "ageratum.configuration.allow_code_block_line_content_line_breaks": "允许代码块中的行内容换行",
   "ageratum.configuration.allow_code_block_line_content_line_breaks.tooltip": "允许在代码块内容中插入换行符",
   "ageratum.configuration.bread_crumbs_has_label": "面包屑记录标签",
