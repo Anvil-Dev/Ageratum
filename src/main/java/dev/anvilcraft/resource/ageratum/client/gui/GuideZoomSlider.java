@@ -10,10 +10,14 @@ import net.minecraft.util.Util;
 
 import java.util.function.LongSupplier;
 
-/** Transient zoom panel in window GUI coordinates, independent of the document transform. */
+/// 独立于文档缩放的瞬态缩放浮窗，位于窗口 GUI 坐标系右上角。
 public final class GuideZoomSlider {
-    private static final int FADE_IN_MS = 150, HOLD_MS = 2000, FADE_OUT_MS = 200;
-    private static final int WIDTH = 166, HEIGHT = 60, MARGIN = 10;
+    private static final int FADE_IN_MS = 150;
+    private static final int HOLD_MS = 2000;
+    private static final int FADE_OUT_MS = 200;
+    private static final int WIDTH = 166;
+    private static final int HEIGHT = 60;
+    private static final int MARGIN = 10;
     private static final int THUMB_WIDTH = 10;
     private final LongSupplier millis;
     private long fadeInAt;
@@ -65,6 +69,11 @@ public final class GuideZoomSlider {
         return true;
     }
 
+    /// 根据当前窗口视口更新浮窗与子控件的布局区域。
+    ///
+    /// @param viewport 窗口 GUI 坐标视口
+    /// @param zoom 当前缩放比例
+    /// @param defaultZoom 配置的默认缩放比例
     public void update(Rect viewport, double zoom, double defaultZoom) {
         this.zoom = GuideScale.clamp(zoom);
         this.defaultZoom = GuideScale.clamp(defaultZoom);
@@ -87,9 +96,23 @@ public final class GuideZoomSlider {
 
     public Rect track() { return this.track; }
     public Rect resetButton() { return this.reset; }
-    public Rect minusButton() { return this.minus; }
-    public Rect plusButton() { return this.plus; }
+    /// 返回减少缩放步进按钮的 GUI 坐标区域。
+    ///
+    /// @return 减号按钮矩形
+    public Rect minusButton() {
+        return this.minus;
+    }
 
+    /// 返回增加缩放步进按钮的 GUI 坐标区域。
+    ///
+    /// @return 加号按钮矩形
+    public Rect plusButton() {
+        return this.plus;
+    }
+
+    /// 返回当前缩放比例对应的滑块矩形区域。
+    ///
+    /// @return 滑块矩形
     public Rect thumb() {
         int width = Math.min(this.track.width(), Math.max(1, Math.round(THUMB_WIDTH * this.unit)));
         double fraction = (this.zoom - GuideScale.MIN) / (GuideScale.MAX - GuideScale.MIN);
@@ -101,10 +124,20 @@ public final class GuideZoomSlider {
         return -4 * this.unit * (1 - opacity) * (1 - opacity);
     }
 
+    /// 判断指定 GUI 坐标是否位于当前可见的浮窗区域内。
+    ///
+    /// @param x GUI 横坐标
+    /// @param y GUI 纵坐标
+    /// @return 位于可见浮窗内时返回 `true`
     public boolean contains(double x, double y) {
         return this.visible() && this.bounds.contains(x, y - this.slideOffset(this.opacity()));
     }
 
+    /// 判断指定 GUI 坐标是否位于当前可用的恢复默认按钮内。
+    ///
+    /// @param x GUI 横坐标
+    /// @param y GUI 纵坐标
+    /// @return 浮窗可见、当前比例非默认值且坐标命中按钮时返回 `true`
     public boolean resetContains(double x, double y) {
         return this.visible() && this.zoom != this.defaultZoom && this.reset.contains(x, y - this.slideOffset(this.opacity()));
     }
@@ -112,6 +145,11 @@ public final class GuideZoomSlider {
     public boolean dragging() { return this.dragTravel > 0; }
     public double zoom() { return this.zoom; }
 
+    /// 处理浮窗上的主指针按下事件（步进按钮点击或轨道拖动开始）。
+    ///
+    /// @param x GUI 横坐标
+    /// @param y GUI 纵坐标
+    /// @return 消费该事件时返回 `true`
     public boolean press(double x, double y) {
         if (!this.contains(x, y)) return false;
         y -= this.slideOffset(this.opacity());
@@ -147,6 +185,12 @@ public final class GuideZoomSlider {
         this.dragTravel = 0;
     }
 
+    /// 在顶层渲染缩放浮窗，并在鼠标悬停期间保持显示。
+    ///
+    /// @param graphics GUI 绘制上下文
+    /// @param layout 当前手册布局配置
+    /// @param mouseX 当前 GUI 鼠标横坐标
+    /// @param mouseY 当前 GUI 鼠标纵坐标
     public void render(GuiGraphicsExtractor graphics, GuideLayout layout, int mouseX, int mouseY) {
         if (this.contains(mouseX, mouseY)) this.show();
         float opacity = this.opacity();
@@ -166,8 +210,8 @@ public final class GuideZoomSlider {
     private void drawPanel(GuiGraphicsExtractor graphics, GuideLayout layout, float opacity, int mouseX, float mouseY) {
         int ink = layout.color("colors.label_text_clickable", 0xFF5D4630);
         int background = layout.color("colors.zoom_panel", 0xFFFFF7E7);
-        int trackColor = layout.color("textures.zoom_track.tint", layout.color("colors.zoom_track", 0xFFC2B49B));
-        int accent = layout.color("textures.zoom_thumb.tint", layout.color("colors.zoom_thumb", 0xFF8B7355));
+        final int trackColor = layout.color("textures.zoom_track.tint", layout.color("colors.zoom_track", 0xFFC2B49B));
+        final int accent = layout.color("textures.zoom_thumb.tint", layout.color("colors.zoom_thumb", 0xFF8B7355));
         boolean canReset = this.zoom != this.defaultZoom;
         int resetColor = this.reset.contains(mouseX, mouseY) ? layout.color("colors.zoom_reset_hover", 0xFFA65432)
             : layout.color("colors.zoom_reset", 0xFF86442C);
