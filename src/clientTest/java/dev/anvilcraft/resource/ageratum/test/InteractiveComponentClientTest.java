@@ -276,7 +276,8 @@ final class InteractiveComponentClientTest {
             var point = probe.host.toScreen(10, 8);
             this.mouseMoved(point.x(), point.y());
             near(probe.pointerX, 10, "pointer enters probe");
-            this.zoomSlider.update(new LayoutGeometry.Rect((int) point.x() - 100, (int) point.y() - 8, 200, 16), this.getZoom());
+            this.zoomSlider.update(new LayoutGeometry.Rect((int) point.x() - 100, (int) point.y() - 40, 200, 100),
+                this.getZoom(), AgeratumClient.CONFIG.scale);
             this.zoomSlider.show();
             this.mouseMoved(point.x(), point.y());
             check(probe.pointerX < 0 && probe.pointerY < 0, "zoom overlay sends a leave even within component bounds");
