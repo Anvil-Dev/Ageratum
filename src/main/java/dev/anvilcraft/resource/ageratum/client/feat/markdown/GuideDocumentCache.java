@@ -43,7 +43,7 @@ public final class GuideDocumentCache {
 
     private static final String GUIDE_ROOT = AgeratumConstants.Guide.ROOT_FOLDER;
 
-    private static volatile Map<ResourceLocation, MDDocument> PARSED_DOCUMENT_CACHE = Map.of();
+    private static volatile Map<ResourceLocation, CachedDocument> PARSED_DOCUMENT_CACHE = Map.of();
     private static volatile Map<NavigationTreeKey, NavigationTree> NAVIGATION_TREE_CACHE = Map.of();
     private static volatile Map<ResourceLocation, List<ItemDocumentBinding>> ITEM_DOCUMENT_CACHE = Map.of();
 
@@ -90,13 +90,13 @@ private static final PreparableReloadListener RELOAD_LISTENER =
                 ITEM_DOCUMENT_CACHE = Map.copyOf(freezeItemDocuments(itemDocuments));
 
                 // 第二趟：完整解析文档，<ref> 可查新的物品绑定缓存
-                Map<ResourceLocation, MDDocument> prepared = new HashMap<>();
+                Map<ResourceLocation, CachedDocument> prepared = new HashMap<>();
                 Map<NavigationTreeKey, MutableDirectoryNode> treeRoots = new HashMap<>();
                 for (Map.Entry<ResourceLocation, FrontMatter> entry : sources.entrySet()) {
                     ResourceLocation location = entry.getKey();
                     try {
                         MDDocument document = parser.parseBody(location, entry.getValue());
-                        prepared.put(location, document);
+                        prepared.put(location, new CachedDocument(document, entry.getValue()));
                         registerNavigationNode(treeRoots, location, document);
                     } catch (RuntimeException exception) {
                         LOGGER.warn("Skip invalid guide during preload: {}", location, exception);
@@ -114,7 +114,9 @@ private static final PreparableReloadListener RELOAD_LISTENER =
                 PARSED_DOCUMENT_CACHE = Map.copyOf(prepared.documents());
                 NAVIGATION_TREE_CACHE = Map.copyOf(prepared.navigationTrees());
                 ITEM_DOCUMENT_CACHE = Map.copyOf(prepared.itemDocuments());
-                AgeratumCommand.warmSuggestionCache(PARSED_DOCUMENT_CACHE);
+                Map<ResourceLocation, MDDocument> docs = new HashMap<>(PARSED_DOCUMENT_CACHE.size());
+                PARSED_DOCUMENT_CACHE.forEach((loc, cached) -> docs.put(loc, cached.document()));
+                AgeratumCommand.warmSuggestionCache(docs);
                 generation++;
                 LOGGER.info("Preloaded {} guide markdown files", PARSED_DOCUMENT_CACHE.size());
             }
@@ -198,8 +200,19 @@ private static final PreparableReloadListener RELOAD_LISTENER =
      * 根据文档资源位置读取预解析文档。
      */
     public static Optional<MDDocument> getParsedDocument(ResourceLocation location) {
-        MDDocument document = PARSED_DOCUMENT_CACHE.get(location);
-        return Optional.ofNullable(document);
+        return Optional.ofNullable(PARSED_DOCUMENT_CACHE.get(location)).map(CachedDocument::document);
+    }
+
+    /**
+     * 获取指定缓存文档的源内容版本，可在资源重载前后按值比较。
+     *
+     * @param location 文档资源位置
+     * @param document 待查询的文档实例
+     * @return 该实例仍是当前位置的缓存文档时返回版本标识，否则返回空的 {@code Optional}
+     */
+    public static Optional<Object> getSourceRevision(ResourceLocation location, MDDocument document) {
+        CachedDocument cached = PARSED_DOCUMENT_CACHE.get(location);
+        return cached != null && cached.document() == document ? Optional.of(cached.source()) : Optional.empty();
     }
 
     /**
@@ -282,10 +295,13 @@ private static final PreparableReloadListener RELOAD_LISTENER =
     }
 
     private record PreparedGuideData(
-        Map<ResourceLocation, MDDocument> documents,
+        Map<ResourceLocation, CachedDocument> documents,
         Map<NavigationTreeKey, NavigationTree> navigationTrees,
         Map<ResourceLocation, List<ItemDocumentBinding>> itemDocuments
     ) {
+    }
+
+    private record CachedDocument(MDDocument document, FrontMatter source) {
     }
 
     private record ItemDocumentBinding(ResourceLocation location, GuideItemBinding binding) {
