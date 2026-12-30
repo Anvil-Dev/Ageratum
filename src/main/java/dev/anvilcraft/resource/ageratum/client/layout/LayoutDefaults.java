@@ -26,6 +26,7 @@ public final class LayoutDefaults {
                 "scrollbar":{"enabled":true,"width":6,"hit_width":12,"min_thumb_height":12,"auto_hide":true,"fade_distance":48},
                 "background":{"location":"ageratum:gui/guide/light/guide","width":256,"height":232,"texture_size":256}},
               "textures":{},"colors":{"link":"#66CCFF","broken_link":"#FF5555",
+                "zoom_panel":"#FFF7E7","zoom_track":"#C2B49B","zoom_thumb":"#8B7355","zoom_reset":"#86442C","zoom_reset_hover":"#A65432",
                 "label_text_active":"#8B5A2B","label_text_clickable":"#5D4630","label_text_disabled":"#3F3F3F",
                 "bookmark_text":"#5D4630","panel_text":"#5D4630",
                 "background_gradient_start":"#C0101010","background_gradient_end":"#D0101010"},
@@ -38,9 +39,9 @@ public final class LayoutDefaults {
 
     public static JsonObject dark() {
         JsonObject layout = GuideLayoutManager.merge(light(), JsonParser.parseString("""
-            {"textures":{"scrollbar_thumb":{"tint":"#FFE8E0D0"},"scrollbar_track":{"tint":"#FF606A78"},
-              "zoom_track":{"tint":"#FF837D87"},"zoom_thumb":{"tint":"#FFE8E0D0"}},
-             "colors":{"content_text":"#E8E0D0","label_text_active":"#FFD75F",
+            {"textures":{"scrollbar_thumb":{"tint":"#FFE8E0D0"},"scrollbar_track":{"tint":"#FF606A78"}},
+             "colors":{"zoom_panel":"#333238","zoom_track":"#837D87","zoom_thumb":"#E8E0D0","zoom_reset":"#494654","zoom_reset_hover":"#575E7A",
+              "content_text":"#E8E0D0","label_text_active":"#FFD75F",
               "label_text_clickable":"#E8E0D0","label_text_disabled":"#A0A0A0","bookmark_text":"#E8E0D0",
               "components":{"info":{"background":"#FF172B3A"},"tip":{"background":"#FF17382F"},
                 "warning":{"background":"#FF3B2D17"},"danger":{"background":"#FF3B2024"},
@@ -56,13 +57,8 @@ public final class LayoutDefaults {
         JsonObject textures = layout.getAsJsonObject("textures");
         for (String name : new String[]{"label_primary", "label_secondary", "label_bookmark", "button_close",
             "button_share", "button_return", "button_add", "button_empty", "button_up", "button_down", "button_dark", "button_import",
-            "scrollbar_track", "scrollbar_thumb", "zoom_track", "zoom_thumb"}) {
-            String resource = switch (name) {
-                case "button_return" -> "button_back";
-                case "zoom_track" -> theme.equals("dark") ? "scrollbar_thumb" : "scrollbar_track";
-                case "zoom_thumb" -> "scrollbar_thumb";
-                default -> name;
-            };
+            "scrollbar_track", "scrollbar_thumb"}) {
+            String resource = name.equals("button_return") ? "button_back" : name;
             JsonObject texture = textures.has(name) ? textures.getAsJsonObject(name) : new JsonObject();
             texture.addProperty("location", directory + resource);
             if (name.equals("button_import")) {
