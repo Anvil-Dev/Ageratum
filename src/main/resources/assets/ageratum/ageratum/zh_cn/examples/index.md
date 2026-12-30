@@ -32,6 +32,10 @@ navigation:
 
 [查看高级示例](advanced_examples)
 
+## 交互组件
+
+[试试两个独立的滑块](interactive)
+
 ---
 
 每个示例都可以直接复制到你的项目中使用。
