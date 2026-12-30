@@ -293,7 +293,7 @@ final class InteractiveComponentClientTest {
 
         void reloadPreview(MDComponent next) {
             this.nextElement = next;
-            // 只让本页感知到资源版本变化，模拟重载后先调整窗口、再执行 tick 的顺序。
+            // 只使本页触发资源版本变化，模拟重载后先调整窗口、再执行 tick 的顺序。
             try {
                 var field = GuideScreen.class.getDeclaredField("documentGeneration");
                 field.setAccessible(true);
