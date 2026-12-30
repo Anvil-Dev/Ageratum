@@ -206,12 +206,14 @@ public final class LayoutRegressionTest {
     private static void zoomSlider() {
         var clock = new AtomicLong(1_000);
         var slider = new GuideZoomSlider(clock::get);
-        var header = new LayoutGeometry.Rect(100, 12, 600, 24);
-        slider.update(header, 1.0);
+        var viewport = new LayoutGeometry.Rect(0, 0, 600, 350);
+        slider.update(viewport, 1.0, 1.25);
         var track = slider.track();
         var thumb = slider.thumb();
-        check(track.width() > track.height() && track.y() >= header.y() && track.bottom() <= header.bottom(),
-            "horizontal zoom track fits the header");
+        check(slider.resetButton().right() == viewport.right() - 20 && slider.resetButton().bottom() < track.y(),
+            "zoom panel uses two rows at the upper right");
+        check(slider.minusButton().right() < track.x() && slider.plusButton().x() > track.right(),
+            "step buttons flank the track");
         check(!slider.visible() && slider.opacity() == 0, "zoom overlay starts hidden");
         check(!slider.press(track.x() + 2, track.y() + 2), "hidden overlay cannot capture input");
         slider.show();
@@ -240,19 +242,21 @@ public final class LayoutRegressionTest {
         check(slider.visible() && slider.opacity() == 1, "dragging keeps the control visible");
         double halfway = grabX + (track.width() - thumb.width()) / 2.0;
         check(Math.abs(slider.drag(halfway) - 2.75) < 0.00001, "half a track adds 175 percentage points");
-        slider.update(new LayoutGeometry.Rect(320, 6, 440, 18), slider.zoom());
-        check(slider.dragging() && !slider.track().equals(track), "live zoom moves the displayed track with the header");
+        slider.update(viewport, slider.zoom(), 1.25);
+        check(slider.dragging() && slider.track().equals(track), "live zoom keeps the track stationary");
         check(Math.abs(slider.drag(halfway) - 2.75) < 0.00001, "stationary pointer retains the same zoom after reflow");
         check(slider.drag(track.right() + 100) == 4, "rightward zoom clamps at 400 percent");
         check(slider.drag(track.x() - 100) == 0.5, "leftward drag still reaches 50 percent after reflow");
         slider.cancel();
-        slider.update(header, 1);
+        slider.update(viewport, 1, 1);
         slider.show();
+        check(!slider.resetContains(slider.resetButton().x() + 5, slider.resetButton().y() + 5), "reset disabled at default");
+        check(!slider.press(track.x() + 10, slider.resetButton().y() + 5), "top row cannot start a drag");
         check(slider.press(track.x() + track.width() / 2.0, track.y() + track.height() / 2.0), "zoom track click");
         check(Math.abs(slider.zoom() - 2.25) < 0.00001, "zoom track midpoint represents 225 percent");
         slider.cancel();
         slider.show();
-        clock.addAndGet(1_960);
+        clock.addAndGet(2_100);
         float idleOpacity = slider.opacity();
         check(idleOpacity > 0 && idleOpacity < 1, "idle zoom overlay fades out");
         thumb = slider.thumb();
@@ -263,7 +267,7 @@ public final class LayoutRegressionTest {
         check(!slider.visible() && slider.opacity() == 0 && !slider.resetContains(slider.resetButton().x() + 1, slider.resetButton().y() + 1),
             "idle zoom overlay disappears and releases its hit targets");
         for (int size : new int[]{1, 8, 32, 128}) {
-            slider.update(new LayoutGeometry.Rect(0, 0, size, Math.min(size, 16)), 4);
+            slider.update(new LayoutGeometry.Rect(0, 0, size, Math.min(size, 16)), 4, 1);
             check(slider.track().x() >= 0 && slider.track().right() <= size
                 && slider.thumb().bottom() <= size, "zoom slider stays within tiny viewport " + size);
         }

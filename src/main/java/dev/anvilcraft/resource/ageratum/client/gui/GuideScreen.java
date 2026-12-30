@@ -272,21 +272,6 @@ public class GuideScreen extends Screen {
     void calculateLayoutGeometry() {
         this.layoutGeometry = this.panelView == null ? null
             : LayoutGeometry.compute(this.layout, this.imageWidth, this.imageHeight, this.panelView::naturalHeight);
-        var page = this.layoutGeometry == null ? new LayoutGeometry.Rect(0, 0, this.imageWidth, this.imageHeight)
-            : this.layoutGeometry.contentBackground();
-        // The centered book stretches its 16-pixel roll with the page. Nine-sliced layouts keep the top border fixed.
-        LayoutTexture background = this.backgroundTexture();
-        double rim = background.top() > 0 ? background.top() : 16.0 * page.height() / GUIDE_IMAGE_HEIGHT;
-        int paddingTop = this.getContentStartY() - page.y();
-        double headerHeight = paddingTop > 0 ? Math.min(rim, paddingTop) : rim;
-        double headerTop = this.topPos + page.y();
-        // A custom page can run text right to its edge. Use the space above it when available.
-        if (paddingTop == 0 && headerTop >= rim) headerTop -= rim;
-        int left = (int) Math.round((this.leftPos + page.x() + Math.min(background.left(), page.width() / 4)) / this.scale);
-        int top = (int) Math.round(headerTop / this.scale);
-        int right = (int) Math.round((this.leftPos + page.right() - Math.min(background.right(), page.width() / 4)) / this.scale);
-        int bottom = (int) Math.round((headerTop + headerHeight) / this.scale);
-        this.zoomSlider.update(new LayoutGeometry.Rect(left, top, right - left, bottom - top), this.zoom);
     }
 
 
@@ -562,6 +547,8 @@ public class GuideScreen extends Screen {
             this.configuredZoom = configured;
             this.zoom = GuideZoomStore.instance().get(this.documentLocation.getNamespace(), configured);
         }
+        this.zoomSlider.update(new LayoutGeometry.Rect(0, 0, window.getGuiScaledWidth(), window.getGuiScaledHeight()),
+            this.zoom, this.configuredZoom);
         this.appliedZoom = this.zoom;
         this.appliedFont = GuideFont.get();
         double calculateScale = GuideScale.physicalScale(window.getWidth(), window.getHeight(), window.calculateScale(1, true), this.zoom);
@@ -706,14 +693,10 @@ public class GuideScreen extends Screen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
         this.structureGuiPreview.beginFrame();
-        boolean previewHovered = this.structureGuiPreview.contains(mouseX, mouseY);
-        if (previewHovered) {
-            mouseX = HIDDEN_POINTER;
-            mouseY = HIDDEN_POINTER;
-        }
-        int zoomMouseX = mouseX, zoomMouseY = mouseY;
-        boolean sliderCapturesMouse = this.zoomSlider.contains(mouseX, mouseY) || this.zoomSlider.dragging();
-        if (sliderCapturesMouse) {
+        int zoomMouseX = mouseX;
+        int zoomMouseY = mouseY;
+        boolean sliderCapturesMouse = this.zoomSlider.contains(zoomMouseX, zoomMouseY) || this.zoomSlider.dragging();
+        if (sliderCapturesMouse || this.structureGuiPreview.contains(zoomMouseX, zoomMouseY)) {
             mouseX = HIDDEN_POINTER;
             mouseY = HIDDEN_POINTER;
         }
@@ -752,8 +735,8 @@ public class GuideScreen extends Screen {
         if (this.panelView == null) this.extractLabelTooltipRenderState(guiGraphics, mouseX - i, mouseY - j);
         pose.popMatrix();
         guiGraphics.nextStratum();
-        this.zoomSlider.render(guiGraphics, this.layout, zoomMouseX, zoomMouseY);
         this.structureGuiPreview.render(guiGraphics);
+        this.zoomSlider.render(guiGraphics, this.layout, zoomMouseX, zoomMouseY);
     }
 
     @Override
@@ -802,10 +785,10 @@ public class GuideScreen extends Screen {
         if (this.scrollGesture.continueScroll(input, now)) {
             return true;
         }
-        if (this.structureGuiPreview.contains(mouseX, mouseY)) {
+        boolean onOverlay = this.zoomSlider.contains(mouseX, mouseY) || this.zoomSlider.dragging();
+        if (!onOverlay && this.structureGuiPreview.contains(mouseX, mouseY)) {
             return this.scrollGesture.begin(input, now, event -> true);
         }
-        boolean onOverlay = this.zoomSlider.contains(mouseX, mouseY) || this.zoomSlider.dragging();
         double contentX = mouseX * this.scale, contentY = mouseY * this.scale;
         if (!onOverlay && this.mouseInContentRange(contentX, contentY)
             && !this.contentScrollbar.contains(contentX - this.leftPos, contentY - this.topPos)
@@ -881,10 +864,6 @@ public class GuideScreen extends Screen {
      */
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (this.structureGuiPreview.mouseClicked(event.x(), event.y(), event.button())) {
-            this.cancelMouseCapture();
-            return true;
-        }
         if (this.zoomSlider.contains(event.x(), event.y())) {
             if (event.button() == 0 && this.zoomSlider.resetContains(event.x(), event.y())) {
                 this.resetZoom();
@@ -897,6 +876,10 @@ public class GuideScreen extends Screen {
         }
         if (this.zoomSlider.dismiss(event.hasControlDown())) {
             this.setComponentFocus(null);
+            return true;
+        }
+        if (this.structureGuiPreview.mouseClicked(event.x(), event.y(), event.button())) {
+            this.cancelMouseCapture();
             return true;
         }
         double mouseX = event.x() * this.scale;
