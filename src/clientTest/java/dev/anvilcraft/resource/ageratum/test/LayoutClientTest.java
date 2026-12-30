@@ -177,19 +177,27 @@ final class LayoutClientTest {
                 case 19 -> {
                     if (!this.reload.isDone()) return;
                     this.reload.join();
-                    check(Component.translatable("ageratum.guide.zoom.default").getString().equals("默认"), "localized reset caption");
+                    check(Component.translatable("ageratum.guide.zoom.title").getString().equals("缩放")
+                        && Component.translatable("ageratum.guide.zoom.default").getString().equals("恢复默认"), "localized zoom panel");
+                    mc.options.guiScale().set(4);
+                    mc.resizeGui();
+                    AgeratumClient.CONFIG.scale = 1.01;
                     this.open("ageratum:light", false);
                     this.screen.prepareZoomCapture(false);
                 }
                 case 20 -> {
                     if (this.screen.opaqueZoomFrames < 2) return;
                     this.capture("book-light-zoom");
+                    mc.options.guiScale().set(2);
+                    mc.resizeGui();
+                    AgeratumClient.CONFIG.scale = 1.0;
                     this.open("ageratum:light", true);
                     this.screen.prepareZoomCapture(true);
                 }
                 case 21 -> {
                     if (this.screen.opaqueZoomFrames < 2) return;
                     this.capture("book-dark-zoom");
+                    this.screen.resetCapturedZoom();
                     Identifier demo = Identifier.parse("ageratum:ageratum/zh_cn/examples/interactive.md");
                     this.demo = new DemoScreen(demo, GuideDocumentCache.getParsedDocument(demo).orElseThrow());
                     mc.gui.setScreen(this.demo);
@@ -523,8 +531,14 @@ final class LayoutClientTest {
 
         void prepareZoomCapture(boolean hoverReset) {
             this.showZoomOverlay();
+            if (hoverReset) this.adjustZoom();
             this.captureZoom = true;
             this.hoverReset = hoverReset;
+        }
+
+        void resetCapturedZoom() {
+            check(this.mouseClicked(middle(this.zoomSlider.resetButton()), false)
+                && this.getZoom() == AgeratumClient.CONFIG.scale, "reset clears the capture's zoom override");
         }
 
         void verifyStructureWheel() {
@@ -566,16 +580,18 @@ final class LayoutClientTest {
             var track = this.zoomSlider.track();
             var center = middle(track);
             check(track.width() > track.height(), "zoom track runs horizontally");
-            if (this.layout.bookTabs()) {
-                double contentTop = (this.topPos + this.getContentStartY()) / this.scale;
-                check(track.bottom() <= contentTop && this.zoomSlider.resetButton().bottom() <= contentTop,
-                    "book zoom controls fit above the document");
-            }
+            check(this.zoomSlider.resetButton().right() == this.minecraft.getWindow().getGuiScaledWidth() - 20
+                && this.zoomSlider.resetButton().bottom() < track.y(), "panel stays in the top right of the window");
+            double beforeStep = this.getZoom();
+            check(this.mouseClicked(middle(this.zoomSlider.plusButton()), false)
+                && this.getZoom() == GuideScale.scroll(beforeStep, 1, true) && !this.zoomSlider.dragging(), "plus adds ten points");
+            check(this.mouseClicked(middle(this.zoomSlider.minusButton()), false)
+                && this.getZoom() == beforeStep && this.zoomSlider.track().equals(track), "minus reverses step without moving panel");
             check(this.mouseClicked(center, false), "revealed slider accepts click after Ctrl release");
             check(Math.abs(this.getZoom() - 2.25) < 0.00001, "track midpoint sets 225 percent");
             var right = new MouseButtonEvent(track.right() + 100, center.y() - 100, new MouseButtonInfo(0, 0));
             check(this.mouseDragged(right, right.x() - center.x(), -100) && this.getZoom() == 4,
-                "dragging right outside the header reaches 400 percent");
+                "dragging right outside the panel reaches 400 percent");
             int minimumTextWidth = dev.anvilcraft.resource.ageratum.client.layout.LayoutScrollbar.contentWidth(32,
                 this.layout.integer("content.scrollbar.width", 6), this.layout.integer("content.scrollbar.hit_width", 12));
             check(this.getContentViewportWidth() >= 32 && this.getContentWidth() >= minimumTextWidth && this.getContentHeight() >= 32,
@@ -584,7 +600,7 @@ final class LayoutClientTest {
             check(this.mouseReleased(new MouseButtonEvent(right.x(), right.y(), new MouseButtonInfo(1, 0))), "other button cannot release zoom");
             var left = new MouseButtonEvent(track.x() - 100, center.y() + 100, new MouseButtonInfo(0, 0));
             check(this.mouseDragged(left, left.x() - right.x(), 200) && this.getZoom() == 0.5,
-                "dragging left outside the header reaches 50 percent after reflow");
+                "dragging left outside the panel reaches 50 percent after reflow");
             check(this.mouseReleased(left), "primary release ends capture");
             check(this.mouseClicked(middle(this.zoomSlider.resetButton()), false), "default click consumed");
             check(this.getZoom() == original && AgeratumClient.CONFIG.scale == original, "default restores configured fractional scale");
