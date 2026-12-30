@@ -10,6 +10,7 @@ import dev.anvilcraft.resource.ageratum.client.feat.markdown.component.MDCompone
 import dev.anvilcraft.resource.ageratum.client.feat.markdown.component.MDInteractiveComponent;
 import dev.anvilcraft.resource.ageratum.client.feat.markdown.component.extend.MDInteractiveDemoComponent;
 import dev.anvilcraft.resource.ageratum.client.gui.GuideScreen;
+import dev.anvilcraft.resource.ageratum.client.layout.LayoutGeometry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -38,13 +39,15 @@ final class InteractiveComponentClientTest {
         for (String language : List.of("en_us", "zh_cn")) {
             Identifier example = Identifier.parse("ageratum:ageratum/" + language + "/examples/interactive.md");
             MDDocument document = GuideDocumentCache.getParsedDocument(example).orElseThrow();
-            check(document.components().stream().filter(MDInteractiveDemoComponent.class::isInstance).count() == 2, "both sliders are parsed");
+            check(document.components().stream().filter(MDInteractiveDemoComponent.class::isInstance).count() == 2,
+                "both sliders are parsed");
         }
         Screen previous = minecraft.gui.screen();
         double oldScale = AgeratumClient.CONFIG.scale;
         try {
             verifyEntries(minecraft, previous);
-            verifyPreviewReplacement(minecraft);
+            verifyNavigationDuringMeasurement(minecraft, previous);
+            verifyPreviewReplacement(minecraft, previous);
         } finally {
             AgeratumClient.CONFIG.scale = oldScale;
             minecraft.gui.setScreen(previous);
@@ -106,9 +109,10 @@ final class InteractiveComponentClientTest {
         check(screen.mouseScrolled(point.x(), point.y(), 0.25, 0), "horizontal-only gesture is delivered");
         point = first.host.toScreen(10, 8);
         check(screen.mouseScrolled(point.x(), point.y(), -0.5, 1), "gesture continues across entries");
-        check(second.wheelX == -0.5 && second.wheelY == 1 && second.scrolls == 2 && first.scrolls == 0, "gesture keeps target and both axes");
+        check(second.wheelX == -0.5 && second.wheelY == 1 && second.scrolls == 2 && first.scrolls == 0,
+            "gesture keeps target and both axes");
 
-        double oldSecondY = second.host.toScreen(0, 0).y();
+        final double oldSecondY = second.host.toScreen(0, 0).y();
         first.height += 20;
         first.host.invalidateLayout();
         extract(minecraft, screen, second);
@@ -121,7 +125,8 @@ final class InteractiveComponentClientTest {
         check(screen.mouseClicked(click(first, 10, 8), false), "first occurrence handles its own press");
         first.failOnRemoval = true;
         minecraft.gui.setScreen(previous);
-        check(first.captureLosses == 1 && first.removals == 1 && second.removals == 1, "close cancels capture and continues after failed cleanup");
+        check(first.captureLosses == 1 && first.removals == 1 && second.removals == 1,
+            "close cancels capture and continues after failed cleanup");
         check(!first.focused && !second.focused, "close clears focus");
 
         GuideScreen reopened = new GuideScreen(id, document, List.of(), false);
@@ -134,18 +139,40 @@ final class InteractiveComponentClientTest {
             "the callback cannot restore focus or capture after navigation");
     }
 
-    private static void verifyPreviewReplacement(Minecraft minecraft) {
+    private static void verifyNavigationDuringMeasurement(Minecraft minecraft, @Nullable Screen previous) {
+        Identifier id = Identifier.parse("ageratum:ageratum/en_us/measurement_probe.md");
+        for (boolean wheel : List.of(true, false)) {
+            ProbeElement element = new ProbeElement();
+            MDDocument document = new MDDocument(id, Map.of("layout", "ageratum:fullscreen"), List.of(element));
+            ProbeScreen screen = new ProbeScreen(id, document);
+            minecraft.gui.setScreen(screen);
+            Probe probe = element.instances.getFirst();
+            extract(minecraft, screen, probe);
+            final int measurements = probe.measurements;
+            final double zoom = screen.getZoom();
+            final boolean dark = AgeratumClient.CONFIG.darkMode;
+            probe.onPreferredWidth = () -> minecraft.gui.setScreen(previous);
+            probe.host.invalidateLayout();
+            check(screen.triggerInput(wheel), "navigation consumes the triggering input");
+            check(minecraft.gui.screen() == previous && probe.removals == 1, "measurement navigates away exactly once");
+            check(probe.measurements == measurements && element.instances.size() == 1, "no height callback or remount after removal");
+            check(screen.getZoom() == zoom && AgeratumClient.CONFIG.darkMode == dark, "closed page ignores zoom and theme actions");
+        }
+    }
+
+    private static void verifyPreviewReplacement(Minecraft minecraft, @Nullable Screen previous) {
         boolean previewEnabled = AgeratumClient.CONFIG.enablePreview;
         Path file = null;
         try {
             Path root = AgeratumClient.getPreviewRootPath();
             Files.createDirectories(root);
             file = Files.createTempFile(root, "interactive-probe-", ".md");
-            Files.writeString(file, "# Original preview");
+            Files.writeString(file, "probe");
             Identifier id = AgeratumClient.toPreviewLocation(file.getFileName().toString());
+            verifyPreviewReload(minecraft, previous, id);
             ProbeElement probe = new ProbeElement();
             MDDocument document = new MDDocument(id, Map.of(), List.of(probe));
-            PreviewScreen screen = new PreviewScreen(id, document);
+            ProbeScreen screen = new ProbeScreen(id, document);
             AgeratumClient.CONFIG.enablePreview = true;
             minecraft.gui.setScreen(screen);
             Probe original = probe.instances.getFirst();
@@ -168,9 +195,114 @@ final class InteractiveComponentClientTest {
         }
     }
 
-    private static final class PreviewScreen extends GuideScreen {
-        PreviewScreen(Identifier location, MDDocument document) {
-            super(location, document, List.of(), true);
+    private static void verifyPreviewReload(Minecraft minecraft, @Nullable Screen previous, Identifier id) {
+        LegacyElement legacy = new LegacyElement();
+        ProbeScreen screen = new ProbeScreen(id, new MDDocument(id, Map.of(), List.of(legacy)));
+        minecraft.gui.setScreen(screen);
+        MouseButtonEvent press = screen.pressLegacy();
+        LegacyElement replacement = new LegacyElement();
+        screen.reloadPreview(replacement);
+        screen.mouseDragged(press, 1, 1);
+        screen.mouseReleased(press);
+        check(replacement.drags == 0 && replacement.releases == 0, "reparsed legacy element does not inherit capture");
+
+        ProbeElement original = new ProbeElement();
+        screen.reloadPreview(original);
+        Probe probe = original.instances.getFirst();
+        screen.verifyOverlayExit(probe);
+        check(screen.mouseClicked(click(probe, 10, 8), false), "interactive preview captures input");
+        ProbeElement same = new ProbeElement();
+        screen.reloadPreview(same);
+        check(probe.removals == 0 && same.instances.isEmpty() && probe.focused, "unchanged preview retains the live instance");
+        check(screen.mouseReleased(click(probe, 10, 8)) && probe.releases == 1, "retained instance receives its release");
+
+        ProbeElement changed = new ProbeElement();
+        changed.revision = 1;
+        screen.reloadPreview(changed);
+        check(probe.removals == 1 && changed.instances.size() == 1, "external revision change remounts unchanged Markdown");
+        Probe navigating = changed.instances.getFirst();
+        navigating.onRemoval = () -> minecraft.gui.setScreen(previous);
+        ProbeElement next = new ProbeElement();
+        screen.reloadPreview(next);
+        check(navigating.removals == 1 && minecraft.gui.screen() == previous, "removal during init navigates away");
+        check(next.instances.isEmpty(), "init cannot mount the replacement on the closed page");
+    }
+
+    private static final class LegacyElement extends MDComponent {
+        int drags;
+        int releases;
+
+        LegacyElement() {
+            super("probe");
+        }
+
+        @Override
+        public boolean mouseClicked(Minecraft minecraft, double mouseX, double mouseY, int button, int maxX) {
+            return true;
+        }
+
+        @Override
+        public boolean mouseDragged(Minecraft minecraft, double mouseX, double mouseY, int button, double dragX, double dragY, int maxX) {
+            this.drags++;
+            return true;
+        }
+
+        @Override
+        public boolean mouseReleased(Minecraft minecraft, double mouseX, double mouseY, int button, int maxX) {
+            this.releases++;
+            return true;
+        }
+    }
+
+    private static final class ProbeScreen extends GuideScreen {
+        private MDComponent nextElement;
+
+        ProbeScreen(Identifier location, MDDocument document) {
+            super(location, document, List.of(), AgeratumClient.isPreviewLocation(location));
+            this.parser.registerComponentParser(-20, (id, line) -> line.equals("probe") ? this.nextElement : null);
+        }
+
+        boolean triggerInput(boolean wheel) {
+            if (wheel) {
+                return this.mouseScrolled(0, 0, 0, 1, true, false);
+            }
+            var actions = this.layoutGeometry.section("actions");
+            double x = (this.leftPos + actions.x() + 3 * 40 + 5) / this.scale;
+            double y = (this.topPos + actions.bottom() - 8) / this.scale;
+            return this.mouseClicked(new MouseButtonEvent(x, y, LEFT), false);
+        }
+
+        void verifyOverlayExit(Probe probe) {
+            var point = probe.host.toScreen(10, 8);
+            this.mouseMoved(point.x(), point.y());
+            near(probe.pointerX, 10, "pointer enters probe");
+            this.zoomSlider.update(new LayoutGeometry.Rect((int) point.x() - 100, (int) point.y() - 8, 200, 16), this.getZoom());
+            this.zoomSlider.show();
+            this.mouseMoved(point.x(), point.y());
+            check(probe.pointerX < 0 && probe.pointerY < 0, "zoom overlay sends a leave even within component bounds");
+            this.zoomSlider.dismiss(false);
+        }
+
+        MouseButtonEvent pressLegacy() {
+            double x = (this.leftPos + this.getContentStartX() + 4) / this.scale;
+            double y = (this.topPos + this.getContentStartY() + 4) / this.scale;
+            var press = new MouseButtonEvent(x, y, LEFT);
+            check(this.mouseClicked(press, false) && this.activeMouseButton == LEFT.button(), "legacy preview element captures the press");
+            return press;
+        }
+
+        void reloadPreview(MDComponent next) {
+            this.nextElement = next;
+            // 只让本页感知到资源版本变化，模拟重载后先调整窗口、再执行 tick 的顺序。
+            try {
+                var field = GuideScreen.class.getDeclaredField("documentGeneration");
+                field.setAccessible(true);
+                field.setLong(this, GuideDocumentCache.generation() - 1);
+            } catch (ReflectiveOperationException exception) {
+                throw new AssertionError(exception);
+            }
+            this.init();
+            check(this.parsedComponents.getFirst() == next, "preview Markdown is reparsed on resource reload");
         }
 
         boolean hasDemo() {
@@ -209,14 +341,23 @@ final class InteractiveComponentClientTest {
     }
 
     private static void check(boolean result, String message) {
-        if (!result) throw new AssertionError(message);
+        if (!result) {
+            throw new AssertionError(message);
+        }
     }
 
     private static final class ProbeElement extends MDComponent {
         final List<Probe> instances = new ArrayList<>();
 
+        int revision;
+
         ProbeElement() {
             super("");
+        }
+
+        @Override
+        public Integer interactiveContentRevision() {
+            return this.revision;
         }
 
         @Override
@@ -277,9 +418,27 @@ final class InteractiveComponentClientTest {
         MouseButtonEvent lastClick;
         @Nullable PreeditEvent preedit;
         @Nullable Runnable onClick;
+        @Nullable Runnable onRemoval;
+        @Nullable Runnable onPreferredWidth;
+        double pointerX;
+        double pointerY;
 
         Probe(MDComponentHost host) {
             this.host = host;
+        }
+
+        @Override
+        public int getPreferredWidth(int availableWidth, int viewportHeight) {
+            if (this.onPreferredWidth != null) {
+                this.onPreferredWidth.run();
+            }
+            return availableWidth;
+        }
+
+        @Override
+        public void mouseMoved(double x, double y) {
+            this.pointerX = x;
+            this.pointerY = y;
         }
 
         @Override
@@ -306,7 +465,9 @@ final class InteractiveComponentClientTest {
             this.clicks++;
             this.lastClick = event;
             this.doubleClick = doubleClick;
-            if (this.onClick != null) this.onClick.run();
+            if (this.onClick != null) {
+                this.onClick.run();
+            }
             return true;
         }
 
@@ -383,8 +544,13 @@ final class InteractiveComponentClientTest {
         @Override
         public void removed() {
             this.removals++;
+            if (this.onRemoval != null) {
+                this.onRemoval.run();
+            }
             check(!this.focused, "focus is cleared before removal");
-            if (this.failOnRemoval) throw new IllegalStateException("expected cleanup failure in client test");
+            if (this.failOnRemoval) {
+                throw new IllegalStateException("expected cleanup failure in client test");
+            }
         }
     }
 }

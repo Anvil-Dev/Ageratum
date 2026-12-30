@@ -88,7 +88,7 @@ public interface MDExtensionComponentFactory {
 
 若配置还依赖外部资源，可在 `interactiveContentRevision()` 中返回能按值比较的版本标识。资源重载时，即使 Markdown 未变，只要该标识变化，页面就会重新挂载。
 
-[交互滑块](../examples/interactive) 展示了实际用法。首版交互实例仅在顶层块中挂载，`<row>` 等容器仍按原有方式调用子组件。
+[交互滑块](../examples/interactive) 展示了实际用法。交互实例仅在顶层块中挂载，`<row>` 等容器仍按原有方式调用子组件。
 
 ## 导航
 

@@ -166,11 +166,19 @@ public final class GuideDocumentCache {
         return RELOAD_LISTENER;
     }
 
+    /// 查询已解析的手册文档。
+    ///
+    /// @param location 文档资源位置
+    /// @return 对应的缓存文档，未命中时返回空的 `Optional`
     public static Optional<MDDocument> getParsedDocument(Identifier location) {
         return Optional.ofNullable(PARSED_DOCUMENT_CACHE.get(location)).map(CachedDocument::document);
     }
 
-    /** Opaque revision, comparable by equality across cache reloads of the same source. */
+    /// 获取指定缓存文档的源内容版本，可在资源重载前后按值比较。
+    ///
+    /// @param location 文档资源位置
+    /// @param document 待查询的文档实例
+    /// @return 该实例仍是当前位置的缓存文档时返回版本标识，否则返回空的 `Optional`
     public static Optional<Object> getSourceRevision(Identifier location, MDDocument document) {
         CachedDocument cached = PARSED_DOCUMENT_CACHE.get(location);
         return cached != null && cached.document() == document ? Optional.of(cached.source()) : Optional.empty();

@@ -71,21 +71,23 @@ public abstract class MDComponent {
         return this.effectiveText != null ? this.effectiveText : this.text;
     }
 
-    /**
-     * Creates the runtime instance for one top-level occurrence in an open guide.
-     * Returning null keeps the existing Markdown callbacks. The factory runs on
-     * the client thread after the viewport is sized and before the first measurement.
-     * Do not store the host or its instance on this cached document element.
-     */
+    /// 为当前页面中的一次顶层组件挂载创建交互实例。
+    ///
+    /// 宿主在客户端线程确定视口尺寸后、首次测量前调用此方法。
+    /// 同一个缓存组件可能出现在多处，交互状态应保存在返回的实例中。
+    ///
+    /// @param host 本次挂载专用的宿主
+    /// @return 新的交互实例，返回 `null` 时沿用普通组件的渲染和输入回调
     public @Nullable MDInteractiveComponent createInteractiveComponent(MDComponentHost host) {
         return null;
     }
 
-    /**
-     * An optional value compared by equality after a resource reload of unchanged Markdown.
-     * Override it when the interactive configuration also depends on external resources.
-     * A different value causes the page to mount fresh instances.
-     */
+    /// 获取解析此组件时使用的外部配置版本。
+    ///
+    /// 当 Markdown 内容未变时，宿主在资源重载后按值比较新旧版本。
+    /// 任一组件的版本改变都会使页面重新挂载所有交互实例。
+    ///
+    /// @return 可按值比较的版本标识，无外部依赖时返回 `null`
     public @Nullable Object interactiveContentRevision() {
         return null;
     }

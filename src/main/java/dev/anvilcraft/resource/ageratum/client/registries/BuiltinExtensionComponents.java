@@ -141,7 +141,7 @@ public final class BuiltinExtensionComponents {
             () -> MDRowComponent::parse
         );
 
-
+    /// 注册手册交互滑块示例标签 `<interactive_demo/>`。
     public static final DeferredHolder<MDExtensionComponentFactory, MDExtensionComponentFactory> INTERACTIVE_DEMO =
         AgeratumRegistries.EXTENSION_COMPONENT_FACTORIES.register("interactive_demo", () -> MDInteractiveDemoComponent::parse);
 

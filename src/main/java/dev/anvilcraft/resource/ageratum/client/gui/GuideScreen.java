@@ -1,16 +1,9 @@
 package dev.anvilcraft.resource.ageratum.client.gui;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import dev.anvilcraft.resource.ageratum.client.layout.GuideLayout;
-import dev.anvilcraft.resource.ageratum.client.layout.GuideLayoutManager;
-import dev.anvilcraft.resource.ageratum.client.layout.DirectorySide;
-import dev.anvilcraft.resource.ageratum.client.layout.LayoutGeometry;
-import dev.anvilcraft.resource.ageratum.client.layout.LayoutMarquee;
-import dev.anvilcraft.resource.ageratum.client.layout.LayoutTexture;
-import dev.anvilcraft.resource.ageratum.client.layout.LayoutScrollbar;
 import com.mojang.blaze3d.platform.Window;
-import dev.anvilcraft.resource.ageratum.Ageratum;
 import dev.anvilcraft.lib.v2.rendering.preview.gui.StructureGuiPreview;
+import dev.anvilcraft.resource.ageratum.Ageratum;
 import dev.anvilcraft.resource.ageratum.client.AgeratumClient;
 import dev.anvilcraft.resource.ageratum.client.GuideBookmarkStore;
 import dev.anvilcraft.resource.ageratum.client.GuideZoomStore;
@@ -25,6 +18,13 @@ import dev.anvilcraft.resource.ageratum.client.feat.markdown.MarkdownParser;
 import dev.anvilcraft.resource.ageratum.client.feat.markdown.component.MDComponent;
 import dev.anvilcraft.resource.ageratum.client.feat.markdown.component.MDHeaderComponent;
 import dev.anvilcraft.resource.ageratum.client.feat.markdown.component.MDInteractiveComponent;
+import dev.anvilcraft.resource.ageratum.client.layout.DirectorySide;
+import dev.anvilcraft.resource.ageratum.client.layout.GuideLayout;
+import dev.anvilcraft.resource.ageratum.client.layout.GuideLayoutManager;
+import dev.anvilcraft.resource.ageratum.client.layout.LayoutGeometry;
+import dev.anvilcraft.resource.ageratum.client.layout.LayoutMarquee;
+import dev.anvilcraft.resource.ageratum.client.layout.LayoutScrollbar;
+import dev.anvilcraft.resource.ageratum.client.layout.LayoutTexture;
 import dev.anvilcraft.resource.ageratum.client.util.RelativePathResolver;
 import dev.anvilcraft.resource.ageratum.network.ShareGuidePayload;
 import lombok.Getter;
@@ -77,7 +77,7 @@ import java.util.stream.Stream;
  */
 @SuppressWarnings("unused")
 public class GuideScreen extends Screen {
-    // ...existing texture and size constants, delegated to AgeratumConstants...
+    private static final int HIDDEN_POINTER = -100000;
     protected static final Identifier GUIDE_LOCATION = AgeratumConstants.GuideScreenUI.Textures.GUIDE;
     protected static final int GUIDE_IMAGE_SIZE = AgeratumConstants.GuideScreenUI.TextureSizes.GUIDE_IMAGE_SIZE;
     protected static final int GUIDE_IMAGE_WIDTH = AgeratumConstants.GuideScreenUI.TextureSizes.GUIDE_IMAGE_WIDTH;
@@ -124,7 +124,7 @@ public class GuideScreen extends Screen {
     private List<MDComponentEntry> componentEntries = List.of();
     private boolean pageMounted;
     private boolean unmountingComponents;
-    // Cached source revision for packaged guides, raw Markdown for file previews.
+    // 资源包文档使用缓存版本，预览文件直接使用 Markdown 源文本。
     private @Nullable Object documentSourceRevision;
     protected final @Nullable Path previewDocumentPath;
     protected long previewDocumentLastModified;
@@ -311,7 +311,7 @@ public class GuideScreen extends Screen {
                 try {
                     this.documentSourceRevision = Files.readString(this.previewDocumentPath, StandardCharsets.UTF_8);
                 } catch (IOException ignored) {
-                    // The preview may have disappeared since the caller parsed it.
+                    // Markdown 预览文件可能在解析后被删除。
                 }
             }
         } else {
@@ -330,10 +330,14 @@ public class GuideScreen extends Screen {
             GuideZoomStore.instance().flush();
             this.zoomSaveAt = 0;
         }
-        if (!this.pageMounted) return;
+        if (!this.pageMounted) {
+            return;
+        }
         boolean reloaded = this.documentGeneration != GuideDocumentCache.generation();
         boolean replaced = reloaded && this.refreshDocumentOnResourceReload();
-        if (!this.pageMounted) return;
+        if (!this.pageMounted) {
+            return;
+        }
         if (replaced) {
             this.init();
         } else if (this.layoutGeneration != GuideLayoutManager.generation() || reloaded
@@ -342,18 +346,29 @@ public class GuideScreen extends Screen {
             || this.darkMode != AgeratumClient.CONFIG.darkMode) {
             this.reflowPreferences();
         }
+        if (!this.pageMounted) {
+            return;
+        }
         this.tryRefreshPreviewDocument();
         for (MDComponentEntry entry : this.componentEntries) {
-            if (entry.attached && entry.interactive != null) entry.interactive.tick();
+            if (entry.attached && entry.interactive != null) {
+                entry.interactive.tick();
+            }
         }
     }
 
-    /** Returns whether the change requires a new mount. */
+    /// 资源重载时更新文档。
+    ///
+    /// @return 需要重新挂载组件时返回 `true`
     private boolean refreshDocumentOnResourceReload() {
         this.documentGeneration = GuideDocumentCache.generation();
-        if (this.previewDocumentPath != null) return this.refreshPreviewDocument(true);
+        if (this.previewDocumentPath != null) {
+            return this.refreshPreviewDocument(true);
+        }
         MDDocument updated = GuideDocumentCache.getParsedDocument(this.documentLocation).orElse(this.document);
-        if (updated == this.document) return false;
+        if (updated == this.document) {
+            return false;
+        }
         Object revision = GuideDocumentCache.getSourceRevision(this.documentLocation, updated).orElse(null);
         return this.applyReloadedDocument(updated, revision);
     }
@@ -371,7 +386,8 @@ public class GuideScreen extends Screen {
         if (!reuse) {
             this.replaceDocument(updated);
         } else {
-            // Reload legacy elements and metadata from the fresh parse while keeping live instances.
+            // 普通组件将被新解析的对象替换，只有保留的交互实例能继续接收拖动和释放事件。
+            this.cancelLegacyMouseCapture();
             this.scrollGesture.reset();
             this.document = updated;
             this.parsedComponents.clear();
@@ -397,7 +413,9 @@ public class GuideScreen extends Screen {
         while (index < this.componentEntries.size()) {
             MDComponentEntry entry = this.componentEntries.get(index);
             top = entry.top;
-            if (top + (float) entry.height + this.rowsMargin() > this.contentScroll) break;
+            if (top + (float) entry.height + this.rowsMargin() > this.contentScroll) {
+                break;
+            }
             top += entry.height + this.rowsMargin();
             index++;
         }
@@ -406,12 +424,17 @@ public class GuideScreen extends Screen {
         int labelRow = this.labelScrollRows;
         int bookmarkRow = this.bookmarkScrollRows;
         this.init();
-        if (!this.pageMounted) return;
+        if (!this.pageMounted) {
+            return;
+        }
         this.collapsedLabelGroups.clear();
         this.collapsedLabelGroups.addAll(folded);
         this.rebuildVisibleLabelIndices();
         this.calculateLayoutGeometry();
         this.updateScrollBounds();
+        if (!this.pageMounted) {
+            return;
+        }
         this.maxLabelScrollRows = Math.max(0, this.visibleLabelIndices.size() - this.getLabelVisibleRows());
         this.labelScrollRows = Math.clamp(labelRow, 0, this.maxLabelScrollRows);
         this.bookmarkScrollRows = Math.clamp(bookmarkRow, 0, this.maxBookmarkScrollRows);
@@ -423,7 +446,13 @@ public class GuideScreen extends Screen {
             top = this.totalContentHeight();
         }
         this.contentScroll = Math.clamp(top + within, 0, this.maxContentScroll);
-        if (this.activeMouseEntry != null && this.activeMouseEntry.interactive == null) this.cancelMouseCapture();
+        this.cancelLegacyMouseCapture();
+    }
+
+    private void cancelLegacyMouseCapture() {
+        if (this.activeMouseEntry != null && this.activeMouseEntry.interactive == null) {
+            this.cancelMouseCapture();
+        }
     }
 
     private void tryRefreshPreviewDocument() {
@@ -452,20 +481,26 @@ public class GuideScreen extends Screen {
             return;
         }
         float previousScroll = this.contentScroll;
-        if (!this.refreshPreviewDocument(false) || !this.pageMounted) return;
+        if (!this.refreshPreviewDocument(false) || !this.pageMounted) {
+            return;
+        }
         this.init();
-        this.contentScroll = Math.clamp(previousScroll, 0.0f, this.maxContentScroll);
+        if (this.pageMounted) {
+            this.contentScroll = Math.clamp(previousScroll, 0.0f, this.maxContentScroll);
+        }
     }
 
     private boolean refreshPreviewDocument(boolean resourcesReloaded) {
-        if (this.previewDocumentPath == null) return false;
+        if (this.previewDocumentPath == null) {
+            return false;
+        }
         String markdown;
         try {
             markdown = Files.readString(this.previewDocumentPath, StandardCharsets.UTF_8);
         } catch (Exception ignored) {
             return false;
         }
-        // External component resources can change independently of the preview file.
+        // 即使预览文件未变，组件引用的外部资源也可能变化。
         if (!resourcesReloaded && markdown.equals(this.documentSourceRevision)) {
             this.recordPreviewDocumentFingerprint();
             return false;
@@ -507,8 +542,14 @@ public class GuideScreen extends Screen {
      */
     @Override
     protected void init() {
-        // A resize can precede the first tick after a resource reload.
-        if (this.documentGeneration != GuideDocumentCache.generation()) this.refreshDocumentOnResourceReload();
+        // 窗口调整可能先于资源重载后的首次 tick，卸载回调也可能同步切换界面。
+        if (this.documentGeneration != GuideDocumentCache.generation()) {
+            boolean wasMounted = this.pageMounted;
+            this.refreshDocumentOnResourceReload();
+            if (wasMounted && !this.pageMounted) {
+                return;
+            }
+        }
         this.contentScrollbar.cancel();
         this.darkMode = AgeratumClient.CONFIG.darkMode;
         this.resolveLayout();
@@ -578,7 +619,9 @@ public class GuideScreen extends Screen {
         this.pageMounted = true;
         this.componentEntries.forEach(MDComponentEntry::invalidateLayout);
         this.updateScrollBounds();
-        if (!this.pageMounted) return;
+        if (!this.pageMounted) {
+            return;
+        }
         this.tryScrollToPendingAnchor();
         this.ensureBookmarksLoaded();
         // 防止窗口缩小后滚动量超出边界
@@ -665,12 +708,15 @@ public class GuideScreen extends Screen {
     public void extractRenderState(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
         this.structureGuiPreview.beginFrame();
         boolean previewHovered = this.structureGuiPreview.contains(mouseX, mouseY);
-        if (previewHovered) { mouseX = -100000; mouseY = -100000; }
+        if (previewHovered) {
+            mouseX = HIDDEN_POINTER;
+            mouseY = HIDDEN_POINTER;
+        }
         int zoomMouseX = mouseX, zoomMouseY = mouseY;
         boolean sliderCapturesMouse = this.zoomSlider.contains(mouseX, mouseY) || this.zoomSlider.dragging();
         if (sliderCapturesMouse) {
-            mouseX = -100000;
-            mouseY = -100000;
+            mouseX = HIDDEN_POINTER;
+            mouseY = HIDDEN_POINTER;
         }
         final int effectiveMouseX = mouseX;
         final int effectiveMouseY = mouseY;
@@ -734,26 +780,40 @@ public class GuideScreen extends Screen {
         );
     }
 
-    /**
-     * 优先交给鼠标下的交互组件，再处理 Ctrl 缩放与普通页面滚动。
-     *
-     * @param mouseX  鼠标 X 坐标（屏幕像素）
-     * @param mouseY  鼠标 Y 坐标（屏幕像素）
-     * @param scrollX 水平滚动量（通常为 0）
-     * @param scrollY 垂直滚动量（正值向上，负值向下）
-     * @return 若已消费该事件返回 {@code true}，否则返回 {@code false}
-     */
+    /// 优先将滚轮输入交给指针下的交互组件，再处理 Ctrl 缩放和页面滚动。
+    ///
+    /// @param mouseX 指针在 Minecraft GUI 中的横坐标
+    /// @param mouseY 指针在 Minecraft GUI 中的纵坐标
+    /// @param scrollX 水平滚动量
+    /// @param scrollY 垂直滚动量
+    /// @return 事件已被消费时返回 `true`
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         return this.mouseScrolled(mouseX, mouseY, scrollX, scrollY, hasControlDown(), hasShiftDown());
     }
 
+    /// 将滚轮输入交给当前手势的接收者，或按指针位置和修饰键选择新的接收者。
+    ///
+    /// @param mouseX 指针在 Minecraft GUI 中的横坐标
+    /// @param mouseY 指针在 Minecraft GUI 中的纵坐标
+    /// @param scrollX 水平滚动量
+    /// @param scrollY 垂直滚动量
+    /// @param control 是否按下缩放修饰键
+    /// @param shift 是否按下加速修饰键
+    /// @return 事件已被处理或处理期间已切换界面时返回 `true`
     protected boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY, boolean control, boolean shift) {
         GuideScrollGesture.ScrollInput input = new GuideScrollGesture.ScrollInput(mouseX, mouseY, scrollX, scrollY);
-        if (input.isEmpty()) return false;
+        if (input.isEmpty()) {
+            return false;
+        }
         this.updateScrollBounds();
+        if (!this.pageMounted) {
+            return true;
+        }
         long now = System.nanoTime();
-        if (this.scrollGesture.continueScroll(input, now)) return true;
+        if (this.scrollGesture.continueScroll(input, now)) {
+            return true;
+        }
         if (this.structureGuiPreview.contains(mouseX, mouseY)) {
             return this.scrollGesture.begin(input, now, event -> true);
         }
@@ -768,16 +828,22 @@ public class GuideScreen extends Screen {
                 MDInteractiveComponent interactive = entry.interactive;
                 if (interactive != null) {
                     if (this.scrollGesture.begin(input, now, event -> {
-                        ComponentMouseHit current = this.getComponentMousePosition(entry, event.mouseX() * this.scale, event.mouseY() * this.scale);
-                        return entry.attached && interactive.mouseScrolled(current.mouseX(), current.mouseY(), event.scrollX(), event.scrollY());
-                    }) || !entry.attached) return true;
+                        ComponentMouseHit current = this.getComponentMousePosition(
+                            entry, event.mouseX() * this.scale, event.mouseY() * this.scale);
+                        return entry.attached && interactive.mouseScrolled(
+                            current.mouseX(), current.mouseY(), event.scrollX(), event.scrollY());
+                    }) || !entry.attached) {
+                        return true;
+                    }
                 } else if (this.scrollGesture.beginVertical(input, now,
-                    entry.component.scrollHandler(this.minecraft, hit.mouseX(), hit.mouseY(), this.getContentWidth()))) {
+                    entry.component.scrollHandler(this.minecraft, hit.mouseX(), hit.mouseY(), this.getContentWidth())) || !entry.attached) {
                     return true;
                 }
             }
         }
-        if (scrollY == 0) return super.mouseScrolled(contentX, contentY, scrollX, scrollY);
+        if (scrollY == 0) {
+            return super.mouseScrolled(contentX, contentY, scrollX, scrollY);
+        }
         if (control) {
             return this.scrollGesture.beginVertical(input, now, delta -> {
                 this.zoomSlider.show();
@@ -785,7 +851,9 @@ public class GuideScreen extends Screen {
                 return true;
             });
         }
-        if (onOverlay) return this.scrollGesture.beginVertical(input, now, delta -> true);
+        if (onOverlay) {
+            return this.scrollGesture.beginVertical(input, now, delta -> true);
+        }
         // 卷轴覆盖了标签装饰的部分，输入优先级必须与绘制顺序一致。
         if (this.mouseInPageRange(contentX, contentY)) {
             return this.scrollGesture.beginVertical(input, now, delta -> {
@@ -847,6 +915,9 @@ public class GuideScreen extends Screen {
         double mouseY = event.y() * this.scale;
         int button = event.button();
         this.updateScrollBounds();
+        if (!this.pageMounted) {
+            return true;
+        }
         if (button == InputConstants.MOUSE_BUTTON_LEFT && this.contentScrollbar.press(mouseX - this.leftPos, mouseY - this.topPos)) {
             this.cancelMouseCapture();
             this.contentScroll = (float) this.contentScrollbar.position();
@@ -884,14 +955,20 @@ public class GuideScreen extends Screen {
             boolean consumed = interactive == null
                 ? entry.component.mouseClicked(this.minecraft, hit.mouseX(), hit.mouseY(), button, this.getContentWidth())
                 : interactive.mouseClicked(hit.localEvent(event), doubleClick);
-            if (!entry.attached) return true;
+            if (!entry.attached) {
+                return true;
+            }
             if (this.focusVersion == beforeFocus) {
                 boolean takeFocus = consumed && interactive != null && interactive.shouldTakeFocusAfterInteraction();
                 this.setComponentFocus(takeFocus ? entry : null);
             }
-            if (!entry.attached) return true;
+            if (!entry.attached) {
+                return true;
+            }
             if (consumed) {
-                if (this.activeMouseEntry != entry || this.activeMouseButton != button) this.cancelMouseCapture();
+                if (this.activeMouseEntry != entry || this.activeMouseButton != button) {
+                    this.cancelMouseCapture();
+                }
                 if (entry.attached) {
                     this.activeMouseEntry = entry;
                     this.activeMouseButton = button;
@@ -925,7 +1002,9 @@ public class GuideScreen extends Screen {
         MDComponentEntry captured = this.activeMouseEntry;
         if (captured != null && captured.interactive != null && event.button() == this.activeMouseButton) {
             this.updateScrollBounds();
-            if (!captured.attached || this.activeMouseEntry != captured) return true;
+            if (!captured.attached || this.activeMouseEntry != captured) {
+                return true;
+            }
             ComponentMouseHit hit = this.getComponentMousePosition(captured, event.x() * this.scale, event.y() * this.scale);
             captured.interactive.mouseDragged(hit.localEvent(event), dragX * this.scale, dragY * this.scale);
             return true;
@@ -946,7 +1025,9 @@ public class GuideScreen extends Screen {
         }
         if (captured != null && captured.interactive == null && button == this.activeMouseButton) {
             this.updateScrollBounds();
-            if (!captured.attached) return true;
+            if (!captured.attached || this.activeMouseEntry != captured) {
+                return true;
+            }
             ComponentMouseHit hit = this.getComponentMousePosition(captured, mouseX, mouseY);
             if (captured.component.mouseDragged(
                 this.minecraft,
@@ -968,7 +1049,9 @@ public class GuideScreen extends Screen {
         MDComponentEntry captured = this.activeMouseEntry;
         if (captured != null && captured.interactive != null && event.button() == this.activeMouseButton) {
             this.updateScrollBounds();
-            if (!captured.attached || this.activeMouseEntry != captured) return true;
+            if (!captured.attached || this.activeMouseEntry != captured) {
+                return true;
+            }
             ComponentMouseHit hit = this.getComponentMousePosition(captured, event.x() * this.scale, event.y() * this.scale);
             this.activeMouseEntry = null;
             this.activeMouseButton = -1;
@@ -994,7 +1077,9 @@ public class GuideScreen extends Screen {
         }
         if (captured != null && captured.interactive == null) {
             this.updateScrollBounds();
-            if (!captured.attached) return true;
+            if (!captured.attached || this.activeMouseEntry != captured) {
+                return true;
+            }
             ComponentMouseHit hit = this.getComponentMousePosition(captured, mouseX, mouseY);
             if (button == this.activeMouseButton) {
                 this.activeMouseEntry = null;
@@ -1015,31 +1100,45 @@ public class GuideScreen extends Screen {
         return super.mouseReleased(new MouseButtonEvent(mouseX, mouseY, event.buttonInfo()));
     }
 
+    /// 将指针移动事件交给捕获或悬停的交互实例。指针被浮层遮挡时通知实例结束悬停。
+    ///
+    /// @param mouseX 指针在 Minecraft GUI 中的横坐标
+    /// @param mouseY 指针在 Minecraft GUI 中的纵坐标
     @Override
     public void mouseMoved(double mouseX, double mouseY) {
         super.mouseMoved(mouseX, mouseY);
         double contentX = mouseX * this.scale;
         double contentY = mouseY * this.scale;
+        boolean obscured = this.structureGuiPreview.contains(mouseX, mouseY)
+            || this.zoomSlider.contains(mouseX, mouseY) || this.zoomSlider.dragging()
+            || this.contentScrollbar.contains(contentX - this.leftPos, contentY - this.topPos)
+            || this.contentScrollbar.dragging();
         MDComponentEntry target = this.activeMouseEntry;
         if (target == null || target.interactive == null) {
-            ComponentMouseHit hit = !this.structureGuiPreview.contains(mouseX, mouseY)
-                && !this.zoomSlider.contains(mouseX, mouseY) && !this.zoomSlider.dragging()
-                && !this.contentScrollbar.contains(contentX - this.leftPos, contentY - this.topPos)
-                && !this.contentScrollbar.dragging() && this.mouseInContentRange(contentX, contentY)
+            ComponentMouseHit hit = !obscured && this.mouseInContentRange(contentX, contentY)
                 ? this.getComponentHitAtContentPosition(contentX, contentY) : null;
             target = hit != null && hit.entry().interactive != null ? hit.entry() : null;
         }
         MDComponentEntry previous = this.hoveredEntry;
         this.hoveredEntry = target;
-        if (previous != null && previous != target) this.movePointer(previous, contentX, contentY);
-        if (target != null) this.movePointer(target, contentX, contentY);
+        if (previous != null && previous != target) {
+            this.movePointer(previous, contentX, contentY, obscured);
+        }
+        if (target != null) {
+            this.movePointer(target, contentX, contentY, obscured);
+        }
     }
 
-    private void movePointer(MDComponentEntry entry, double x, double y) {
-        if (entry.attached && entry.interactive != null) {
-            ComponentMouseHit hit = this.getComponentMousePosition(entry, x, y);
-            entry.interactive.mouseMoved(hit.mouseX(), hit.mouseY());
+    private void movePointer(MDComponentEntry entry, double x, double y, boolean obscured) {
+        if (!entry.attached || entry.interactive == null) {
+            return;
         }
+        if (obscured) {
+            entry.interactive.mouseMoved(HIDDEN_POINTER, HIDDEN_POINTER);
+            return;
+        }
+        ComponentMouseHit hit = this.getComponentMousePosition(entry, x, y);
+        entry.interactive.mouseMoved(hit.mouseX(), hit.mouseY());
     }
 
     // AnvilLib 2.0.0's floating preview uses 0 for left and 1 for right.
@@ -1149,7 +1248,9 @@ public class GuideScreen extends Screen {
                 this.setComponentFocus(null);
                 return true;
             }
-            if (focus.interactive.keyPressed(event) || !focus.attached) return true;
+            if (focus.interactive.keyPressed(event) || !focus.attached) {
+                return true;
+            }
         }
         int keyCode = event.keycode();
         if (event.hasControlDownWithQuirk() && (event.key() == InputConstants.KEY_0 || event.key() == InputConstants.KEY_NUMPAD0)) {
@@ -1160,6 +1261,9 @@ public class GuideScreen extends Screen {
         int modifiers = event.modifiers();
         if (focus == null && this.mouseInContentRange(this.lastMouseX, this.lastMouseY)) {
             this.updateScrollBounds();
+            if (!this.pageMounted) {
+                return true;
+            }
             ComponentMouseHit hit = this.getComponentHitAtContentPosition(this.lastMouseX, this.lastMouseY);
             if (hit != null && hit.entry().interactive == null) {
                 MDComponent component = hit.entry().component;
@@ -1167,7 +1271,9 @@ public class GuideScreen extends Screen {
                     .keyPressed(this.minecraft, hit.mouseX(), hit.mouseY(), keyCode, scanCode, modifiers, this.getContentWidth())) {
                     return true;
                 }
-                if (!hit.entry().attached) return true;
+                if (!hit.entry().attached) {
+                    return true;
+                }
 
                 if (component
                     .blocksParentKeyHandling(
@@ -1212,6 +1318,10 @@ public class GuideScreen extends Screen {
         return super.keyPressed(event);
     }
 
+    /// 优先将按键释放事件交给持有焦点的交互实例。
+    ///
+    /// @param event 按键释放事件
+    /// @return 事件已被消费时返回 `true`
     @Override
     public boolean keyReleased(KeyEvent event) {
         MDComponentEntry focus = this.focusedEntry;
@@ -1219,6 +1329,10 @@ public class GuideScreen extends Screen {
             || super.keyReleased(event);
     }
 
+    /// 优先将字符输入交给持有焦点的交互实例。
+    ///
+    /// @param event 字符输入事件
+    /// @return 事件已被消费时返回 `true`
     @Override
     public boolean charTyped(CharacterEvent event) {
         MDComponentEntry focus = this.focusedEntry;
@@ -1226,6 +1340,10 @@ public class GuideScreen extends Screen {
             || super.charTyped(event);
     }
 
+    /// 优先将输入法预编辑内容交给持有焦点的交互实例。
+    ///
+    /// @param event 预编辑事件，清空预编辑内容时为 `null`
+    /// @return 事件已被消费时返回 `true`
     @Override
     public boolean preeditUpdated(@Nullable PreeditEvent event) {
         MDComponentEntry focus = this.focusedEntry;
@@ -1233,6 +1351,9 @@ public class GuideScreen extends Screen {
             || super.preeditUpdated(event);
     }
 
+    /// 检查持有焦点的交互实例和界面自身是否正在捕获输入。
+    ///
+    /// @return 任一方正在捕获输入时返回 `true`
     @Override
     public boolean isInputCaptured() {
         MDInteractiveComponent focus = this.focusedInteractiveComponent();
@@ -1244,20 +1365,31 @@ public class GuideScreen extends Screen {
     }
 
     void requestComponentFocus(MDComponentEntry entry) {
-        if (entry.attached && entry.interactive != null) this.setComponentFocus(entry);
+        if (entry.attached && entry.interactive != null) {
+            this.setComponentFocus(entry);
+        }
     }
 
     void clearComponentFocus(MDComponentEntry entry) {
-        if (!entry.attached) return;
-        if (entry == this.focusedEntry) this.setComponentFocus(null);
-        else this.focusVersion++;
+        if (!entry.attached) {
+            return;
+        }
+        if (entry == this.focusedEntry) {
+            this.setComponentFocus(null);
+        } else {
+            this.focusVersion++;
+        }
     }
 
     private void setComponentFocus(@Nullable MDComponentEntry target) {
-        if (target != null && (!target.attached || target.interactive == null)) return;
+        if (target != null && (!target.attached || target.interactive == null)) {
+            return;
+        }
         this.focusVersion++;
         MDComponentEntry previous = this.focusedEntry;
-        if (previous == target) return;
+        if (previous == target) {
+            return;
+        }
         this.focusedEntry = null;
         long beforeBlur = this.focusVersion;
         if (previous != null && previous.interactive != null) {
@@ -2922,9 +3054,12 @@ public class GuideScreen extends Screen {
      */
     private void extractContentRenderState(GuiGraphicsExtractor guiGraphics, double mouseX, double mouseY) {
         this.updateScrollBounds();
+        if (!this.pageMounted) {
+            return;
+        }
         if (this.contentScrollbar.contains(mouseX, mouseY) || this.contentScrollbar.dragging()) {
-            mouseX = -100000;
-            mouseY = -100000;
+            mouseX = HIDDEN_POINTER;
+            mouseY = HIDDEN_POINTER;
         }
         int contentX = this.getContentStartX();
         int contentY = this.getContentStartY();
@@ -2956,7 +3091,9 @@ public class GuideScreen extends Screen {
         int nearestAnchorOffsetY = Integer.MAX_VALUE;
         try {
             for (MDComponentEntry entry : this.componentEntries) {
-                if (!entry.attached) break;
+                if (!entry.attached) {
+                    break;
+                }
                 float entryY = contentTop + entry.top;
                 int absOffsetY = Math.abs(Math.round(entryY));
                 if (entry.component instanceof MDHeaderComponent header && absOffsetY < nearestAnchorOffsetY) {
@@ -3071,9 +3208,13 @@ public class GuideScreen extends Screen {
         int viewportHeight = this.getContentHeight();
         int margin = this.rowsMargin();
         for (MDComponentEntry entry : this.componentEntries) {
-            if (!entry.attached) return;
+            if (!entry.attached) {
+                return;
+            }
             top += entry.measure(this.minecraft, width, viewportHeight, top) + margin;
-            if (!entry.attached) return;
+            if (!entry.attached) {
+                return;
+            }
         }
         // 超出可见高度的部分即为最大滚动量
         this.maxContentScroll = Math.max(0, top - viewportHeight);
@@ -3086,43 +3227,59 @@ public class GuideScreen extends Screen {
     }
 
     private int totalContentHeight() {
-        if (this.componentEntries.isEmpty()) return 0;
+        if (this.componentEntries.isEmpty()) {
+            return 0;
+        }
         MDComponentEntry last = this.componentEntries.getLast();
         return last.top + last.height + this.rowsMargin();
     }
 
     private void syncComponentEntries() {
-        if (!this.pageMounted || this.unmountingComponents) return;
+        if (!this.pageMounted || this.unmountingComponents) {
+            return;
+        }
         boolean matches = this.componentEntries.size() == this.parsedComponents.size();
         for (int i = 0; matches && i < this.parsedComponents.size(); i++) {
             matches = this.componentEntries.get(i).component == this.parsedComponents.get(i);
         }
-        if (matches) return;
+        if (matches) {
+            return;
+        }
         this.unmountComponents();
-        if (!this.pageMounted) return;
+        if (!this.pageMounted) {
+            return;
+        }
         List<MDComponentEntry> entries = new ArrayList<>(this.parsedComponents.size());
         for (int i = 0; i < this.parsedComponents.size(); i++) {
             entries.add(new MDComponentEntry(this, this.parsedComponents.get(i), i));
         }
         this.componentEntries = List.copyOf(entries);
         for (MDComponentEntry entry : entries) {
-            if (!entry.attached) break;
+            if (!entry.attached) {
+                break;
+            }
             entry.mount();
         }
     }
 
     private void unmountComponents() {
-        if (this.unmountingComponents) return;
+        if (this.unmountingComponents) {
+            return;
+        }
         List<MDComponentEntry> previous = this.componentEntries;
         this.componentEntries = List.of();
         this.unmountingComponents = true;
         try {
-            for (MDComponentEntry entry : previous) entry.attached = false;
+            for (MDComponentEntry entry : previous) {
+                entry.attached = false;
+            }
             this.scrollGesture.reset();
             this.hoveredEntry = null;
             this.cancelMouseCapture();
             this.setComponentFocus(null);
-            for (MDComponentEntry entry : previous) entry.remove();
+            for (MDComponentEntry entry : previous) {
+                entry.remove();
+            }
         } finally {
             this.unmountingComponents = false;
         }
@@ -3132,7 +3289,9 @@ public class GuideScreen extends Screen {
         MDComponentEntry previous = this.activeMouseEntry;
         this.activeMouseEntry = null;
         this.activeMouseButton = -1;
-        if (previous != null && previous.interactive != null) previous.cleanup(previous.interactive::mouseCaptureLost);
+        if (previous != null && previous.interactive != null) {
+            previous.cleanup(previous.interactive::mouseCaptureLost);
+        }
     }
 
     private void extractScrollbarRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {

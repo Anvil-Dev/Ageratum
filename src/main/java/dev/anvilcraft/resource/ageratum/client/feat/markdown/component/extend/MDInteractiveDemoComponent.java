@@ -12,7 +12,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.FormattedText;
 
-/** A self-contained example of state, capture and layout invalidation in a guide. */
+/// 通过独立滑块演示手册交互实例的状态管理、鼠标捕获和布局更新。
 public final class MDInteractiveDemoComponent extends MDComponent {
     private final String label;
 
@@ -21,6 +21,10 @@ public final class MDInteractiveDemoComponent extends MDComponent {
         this.label = label;
     }
 
+    /// 从 `<interactive_demo/>` 标签解析滑块示例。
+    ///
+    /// @param context 扩展标签上下文，可通过 `label` 属性指定标题
+    /// @return 使用该标题的滑块组件
     public static MDComponent parse(MDExtensionContext context) {
         return new MDInteractiveDemoComponent(context.params().getOrDefault("label", "Slider"));
     }
@@ -72,7 +76,9 @@ public final class MDInteractiveDemoComponent extends MDComponent {
 
         @Override
         public void extractRenderState(GuiGraphicsExtractor graphics) {
-            if (this.width < 2 * PADDING + BUTTON_WIDTH + 8) return;
+            if (this.width < 2 * PADDING + BUTTON_WIDTH + 8) {
+                return;
+            }
             MDRenderContext context = this.host.renderContext();
             int height = context.maxY();
             graphics.fill(0, 0, this.width, height, this.focused ? 0xFF86C8FF : 0xFF515D6C);
@@ -103,7 +109,9 @@ public final class MDInteractiveDemoComponent extends MDComponent {
 
         @Override
         public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-            if (!event.isLeftMouse() || this.width < 2 * PADDING + BUTTON_WIDTH + 8) return false;
+            if (!event.isLeftMouse() || this.width < 2 * PADDING + BUTTON_WIDTH + 8) {
+                return false;
+            }
             if (this.isOnTrack(event.x(), event.y())) {
                 this.dragging = true;
                 this.moveHandle(event.x());
@@ -120,14 +128,18 @@ public final class MDInteractiveDemoComponent extends MDComponent {
 
         @Override
         public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
-            if (!this.dragging) return false;
+            if (!this.dragging) {
+                return false;
+            }
             this.moveHandle(event.x());
             return true;
         }
 
         @Override
         public boolean mouseReleased(MouseButtonEvent event) {
-            if (!this.dragging) return false;
+            if (!this.dragging) {
+                return false;
+            }
             this.moveHandle(event.x());
             this.dragging = false;
             return true;
@@ -140,7 +152,9 @@ public final class MDInteractiveDemoComponent extends MDComponent {
 
         @Override
         public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
-            if (!this.isOnTrack(x, y)) return false;
+            if (!this.isOnTrack(x, y)) {
+                return false;
+            }
             this.wheelRemainder += 5 * (scrollX + scrollY);
             int steps = (int) this.wheelRemainder;
             this.wheelRemainder -= steps;
@@ -151,8 +165,14 @@ public final class MDInteractiveDemoComponent extends MDComponent {
         @Override
         public boolean keyPressed(KeyEvent event) {
             return switch (event.keycode()) {
-                case InputConstants.KEYCODE_LEFT -> { this.setValue(this.value - 1); yield true; }
-                case InputConstants.KEYCODE_RIGHT -> { this.setValue(this.value + 1); yield true; }
+                case InputConstants.KEYCODE_LEFT -> {
+                    this.setValue(this.value - 1);
+                    yield true;
+                }
+                case InputConstants.KEYCODE_RIGHT -> {
+                    this.setValue(this.value + 1);
+                    yield true;
+                }
                 default -> false;
             };
         }

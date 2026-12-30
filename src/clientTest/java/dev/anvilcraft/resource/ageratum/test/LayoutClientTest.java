@@ -10,21 +10,21 @@ import dev.anvilcraft.resource.ageratum.client.feat.markdown.MDDocument;
 import dev.anvilcraft.resource.ageratum.client.feat.markdown.MarkdownParser;
 import dev.anvilcraft.resource.ageratum.client.feat.markdown.component.MDComponent;
 import dev.anvilcraft.resource.ageratum.client.feat.markdown.component.extend.MDInteractiveDemoComponent;
+import dev.anvilcraft.resource.ageratum.client.gui.GuideFont;
+import dev.anvilcraft.resource.ageratum.client.gui.GuideScale;
 import dev.anvilcraft.resource.ageratum.client.gui.GuideScreen;
-import dev.anvilcraft.resource.ageratum.client.layout.LayoutGeometry;
 import dev.anvilcraft.resource.ageratum.client.layout.DirectorySide;
+import dev.anvilcraft.resource.ageratum.client.layout.LayoutGeometry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
-import net.minecraft.resources.Identifier;
-import dev.anvilcraft.resource.ageratum.client.gui.GuideFont;
-import dev.anvilcraft.resource.ageratum.client.gui.GuideScale;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
+import net.minecraft.network.chat.Style;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
@@ -121,7 +121,7 @@ final class LayoutClientTest {
                     this.reload.join();
                     check(this.screen.getLayout().id().getPath().equals("fullscreen_dark"), "theme survives reload");
                     this.capture("fullscreen-reloaded");
-                    // Use the longer generated document for the remaining zoom and scrollbar checks.
+                    // 使用较长的生成文档继续验证缩放和滚动条。
                     this.open("ageratum:fullscreen", true);
                     AgeratumClient.CONFIG.scale = 0.5;
                 }
@@ -198,7 +198,9 @@ final class LayoutClientTest {
                     this.reload = mc.reloadResourcePacks();
                 }
                 case 22 -> {
-                    if (!this.reload.isDone()) return;
+                    if (!this.reload.isDone()) {
+                        return;
+                    }
                     this.reload.join();
                     this.demo.verifySliderFocus();
                     this.capture("interactive-demo");
@@ -209,7 +211,7 @@ final class LayoutClientTest {
                 }
                 case 23 -> {
                     this.capture("link-alignment");
-                    LogUtils.getLogger().info("AGERATUM_LAYOUT_CLIENT_TEST PASS rendering, variants, panels, scrolling, scaled input, reload, Font metrics/styles/hit testing, continuous zoom 0.5-4.0, Ctrl wheel 2/10 point zoom, overlay capture, persisted theme buttons and navigation, namespace zoom persistence, Ctrl zero reset and outside dismissal, directory left/right, live side switching, navigation input and interactive Markdown components");
+                    LogUtils.getLogger().info("AGERATUM_LAYOUT_CLIENT_TEST PASS rendering, input, reload, zoom, fonts and components");
                     this.stage = 99; mc.stop(); return;
                 }
             }
@@ -351,7 +353,7 @@ final class LayoutClientTest {
             + "```java {2}\n// A long comment for wrapping\npublic class Demo { int value = 42; }\n```\n\n"
             + "中文字体测试：**粗体文字**、*斜体文字*、[链接](guide.md)。\n\n"
             + "| Header | Value |\n| --- | --- |\n| Theme | Ready |\n\n- A list item\n\n> A quote\n\n"
-            // The fixture must overflow even at half zoom on a high-DPI window.
+            // 在高分辨率窗口中，即使缩放至一半，文档也应超出视口。
             + "Body text for scrolling.\n\n".repeat(240);
         this.screen = new TestScreen(markdown);
         Minecraft.getInstance().gui.setScreen(this.screen);

@@ -9,7 +9,7 @@ import net.minecraft.client.Minecraft;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 
-/** A document occurrence and its layout, owned by one guide screen. */
+/// 保存组件在当前页面中一次出现所对应的交互实例和布局。
 final class MDComponentEntry implements MDComponentHost {
     private static final Logger LOGGER = LogUtils.getLogger();
 
@@ -67,7 +67,7 @@ final class MDComponentEntry implements MDComponentHost {
         this.top = top;
         MDInteractiveComponent instance = this.interactive;
         if (instance == null) {
-            // Legacy elements may change height without notifying the guide, for example when LaTeX finishes.
+            // 普通组件的高度可能异步变化，例如 LaTeX 完成渲染时。
             this.width = width;
             this.height = Math.max(0, this.component.getHeight(minecraft, width, Integer.MAX_VALUE));
         } else if (this.needsMeasurement || this.measuredWidth != width || this.measuredViewportHeight != viewportHeight) {
@@ -75,8 +75,10 @@ final class MDComponentEntry implements MDComponentHost {
             this.measuredWidth = width;
             this.measuredViewportHeight = viewportHeight;
             int preferred = instance.getPreferredWidth(width, viewportHeight);
-            // A callback can switch screens and unmount this entry synchronously.
-            if (!this.attached || this.interactive != instance) return 0;
+            // 回调可能同步切换界面并卸载当前条目。
+            if (!this.attached || this.interactive != instance) {
+                return 0;
+            }
             this.width = preferred > 0 ? Math.min(preferred, width) : width;
             this.height = Math.max(0, instance.getHeight(this.width, viewportHeight));
         }
