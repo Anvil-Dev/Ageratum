@@ -32,6 +32,10 @@ Examples including custom components and extended functionality.
 
 [View Advanced Examples](advanced_examples)
 
+## Interactive Components
+
+[Try two interactive sliders](interactive)
+
 ---
 
 Each example can be copied directly to your project for use.
