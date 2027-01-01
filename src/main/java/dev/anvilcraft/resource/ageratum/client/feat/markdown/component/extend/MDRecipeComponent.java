@@ -2,6 +2,7 @@ package dev.anvilcraft.resource.ageratum.client.feat.markdown.component.extend;
 
 import dev.anvilcraft.resource.ageratum.Ageratum;
 import dev.anvilcraft.resource.ageratum.client.AgeratumClient;
+import dev.anvilcraft.resource.ageratum.client.AgeratumKeyMappings;
 import dev.anvilcraft.resource.ageratum.client.feat.markdown.GuideDocumentCache;
 import dev.anvilcraft.resource.ageratum.client.feat.markdown.MDExtensionContext;
 import dev.anvilcraft.resource.ageratum.client.feat.markdown.MDRenderContext;
@@ -118,8 +119,8 @@ public abstract class MDRecipeComponent extends MDImageComponent {
         int maxX
     ) {
         if (this.hoveredDocLink != null
-            && keyCode == dev.anvilcraft.resource.ageratum.client.AgeratumKeyMappings.W_KEY_MAPPING.getKey().getValue()) {
-            AgeratumClient.openGuideOnClient(this.hoveredDocLink, java.util.List.of());
+            && AgeratumKeyMappings.matchesKey(AgeratumKeyMappings.W_KEY_MAPPING, keyCode, scanCode, modifiers)) {
+            AgeratumClient.openGuideOnClient(this.hoveredDocLink, List.of());
             return true;
         }
         return false;

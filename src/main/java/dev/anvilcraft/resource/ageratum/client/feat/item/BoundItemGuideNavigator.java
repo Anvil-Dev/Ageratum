@@ -1,6 +1,5 @@
 package dev.anvilcraft.resource.ageratum.client.feat.item;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.datafixers.util.Either;
 import dev.anvilcraft.resource.ageratum.Ageratum;
 import dev.anvilcraft.resource.ageratum.client.AgeratumClient;
@@ -130,7 +129,7 @@ private static final long HOVER_STALE_MS = AgeratumConstants.ItemBinding.HOVER_S
 
     private static boolean isWDown(Minecraft minecraft) {
         long window = minecraft.getWindow().getWindow();
-        return InputConstants.isKeyDown(window, AgeratumKeyMappings.W_KEY_MAPPING.getKey().getValue());
+        return AgeratumKeyMappings.isDown(window, AgeratumKeyMappings.W_KEY_MAPPING);
     }
 
     private static void resetHoldState() {

@@ -1,6 +1,7 @@
 package dev.anvilcraft.resource.ageratum.client.feat.markdown.component.extend;
 
 import dev.anvilcraft.resource.ageratum.client.AgeratumClient;
+import dev.anvilcraft.resource.ageratum.client.AgeratumKeyMappings;
 import dev.anvilcraft.resource.ageratum.client.feat.markdown.GuideDocumentCache;
 import dev.anvilcraft.resource.ageratum.client.feat.markdown.MDExtensionContext;
 import dev.anvilcraft.resource.ageratum.client.feat.markdown.MDRenderContext;
@@ -133,7 +134,7 @@ GuiGraphics graphics = context.graphics();
         int maxX
     ) {
         if (this.hoveredDocLink != null
-            && keyCode == dev.anvilcraft.resource.ageratum.client.AgeratumKeyMappings.W_KEY_MAPPING.getKey().getValue()) {
+            && AgeratumKeyMappings.matchesKey(AgeratumKeyMappings.W_KEY_MAPPING, keyCode, scanCode, modifiers)) {
             AgeratumClient.openGuideOnClient(this.hoveredDocLink, List.of());
             return true;
         }
